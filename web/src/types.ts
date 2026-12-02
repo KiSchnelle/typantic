@@ -1,155 +1,321 @@
-// AUTO-GENERATED from typantic/web/models.py by scripts/gen_types.py.
-// Do not edit by hand: run `make gen-types` after changing the models.
-// `python scripts/gen_types.py --check` fails CI if this file is out of date.
+// Written by scripts/gen_types.py from the server's typed answers; do not edit.
+// After a change to an answer, run: uv run python scripts/gen_types.py
 
-export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
 
-// Every status, in lifecycle order: the Jobs filter lists these.
-export const JOB_STATUSES: JobStatus[] = ["queued", "running", "done", "failed", "cancelled"];
+export const STATES = ["queued", "running", "done", "stopped", "failed"] as const;
+export type State = (typeof STATES)[number];
 
-export const TERMINAL_STATUSES: JobStatus[] = ["done", "failed", "cancelled"];
+export const MARKS = ["destructive", "service", "hidden", "file_only"] as const;
+export type Mark = (typeof MARKS)[number];
 
-// A JSON Schema object (a command's --schema, or a backend's options); handed
-// straight to RJSF.
-export type JsonSchema = Record<string, unknown>;
-
-// The jobs-list query params, assembled client-side (no server model).
-export interface JobQuery {
-  status?: JobStatus | "";
-  app?: string;
-  backend?: string;
-  project?: string;
-  ungrouped?: boolean;
-  q?: string;
-  sort?: string;
-  order?: "asc" | "desc";
-  limit?: number;
-  offset?: number;
-}
-
-export interface CommandMeta {
-  app: string;
-  command: string;
-  argv: string[];
-  title: string;
-  description: string;
-  default_backend: string;
+export type AiProgram = {
+  name: string;
+  per_minute: number;
+  at_once: number;
+  added: string;
   key: string;
-}
+};
 
-export interface BackendMeta {
-  key: string;
-  options_schema: Record<string, unknown> | null;
-}
+export type AiProgramList = {
+  programs: AiProgram[];
+};
 
-export interface ApiMeta {
-  title: string;
-  version: string;
-  backends: BackendMeta[];
-  wordmark_lead: string;
-  wordmark_rest: string;
-  icon: string | null;
+export type AiProgramRemoved = {
+  removed: string;
+  said: string;
+};
+
+export type Brand = {
+  name: string;
   accent: string | null;
-}
+};
 
-export interface LaunchRequest {
-  command_key: string;
-  backend: string;
-  name: string | null;
-  project_id: string | null;
-  values: Record<string, unknown>;
-  backend_options: Record<string, unknown>;
-}
-
-export interface LaunchPreview {
-  config: string;
-  argv: string[];
-  script: string;
-}
-
-export interface JobRecord {
+export type DeletedJob = {
   id: string;
-  command_key: string;
+  left: string[];
+  note: string | null;
+};
+
+export type Entry = {
+  name: string;
+  kind: "folder" | "file" | "other";
+  size: number | null;
+  modified: string | null;
+};
+
+export type JobDeleted = {
+  id: string;
+};
+
+export type Summary = {
+  id: string;
+  run: number;
+  name: string | null;
+  project: string;
   app: string;
-  command: string;
-  title: string;
-  name: string | null;
-  project_id: string | null;
-  backend: string;
-  job_dir: string;
-  config_path: string;
-  log_path: string;
-  pid: number | null;
-  pid_start: number | null;
+  words: string[];
+  marks: string[];
+  location: JsonValue;
+  kind: string;
   scheduler_id: string | null;
-  host: string | null;
-  app_version: string | null;
-  status: JobStatus;
-  created_at: string;
-  finished_at: string | null;
-  exit_code: number | null;
-}
+  state: State;
+  message: string;
+  launched: string;
+  by: string | null;
+  ended: string | null;
+  log_size: number;
+  stop_asked: boolean;
+};
 
-export interface JobCompat {
-  app_version: string | null;
-  installed_version: string | null;
-  unknown_settings: string[];
-}
+export type JobList = {
+  jobs: Summary[];
+};
 
-export interface JobRemoval {
-  job_id: string;
-  output_folder: string | null;
-  removes_output: boolean;
-  kept_reason: string | null;
-}
+export type FinalState = {
+  name: "done" | "stopped" | "failed";
+  message: string;
+  at: string;
+};
 
-export interface DeleteRequest {
-  output_folders: string[];
-}
-
-export interface JobPage {
-  jobs: JobRecord[];
-  total: number;
-}
-
-export interface Project {
+export type JobRecord = {
+  format: 1;
   id: string;
-  name: string;
-  description: string;
-  created_at: string;
-}
+  run: number;
+  key: string;
+  by: string | null;
+  name: string | null;
+  project: string;
+  app: string;
+  words: string[];
+  version: string | null;
+  marks: string[];
+  location: { [key: string]: JsonValue };
+  outputs: { [key: string]: string };
+  launched: string;
+  scheduler_id: string | null;
+  state: FinalState | null;
+};
 
-export interface ProjectGroup {
-  project: Project;
-  jobs: JobRecord[];
-}
+export type Place = {
+  place: string;
+  path: string;
+};
 
-export interface History {
-  projects: ProjectGroup[];
-  ungrouped: JobRecord[];
-}
+export type JobPage = {
+  job: Summary;
+  record: JobRecord;
+  settings: JsonValue;
+  status: string[];
+  result: JsonValue;
+  places: Place[];
+};
 
-export interface FsEntry {
-  name: string;
-  is_dir: boolean;
-}
+export type Notice = {
+  path: (string | number)[];
+  control: (string | number)[];
+  message: string;
+};
 
-export interface FsListing {
+export type Launched = {
+  job: Summary;
+  existing: boolean;
+  notices: Notice[];
+};
+
+export type Listing = {
+  place: string;
+  path: string;
+  folder: boolean;
+  entries: Entry[];
+  total: number;
+  cut: boolean;
+};
+
+export type LogPiece = {
+  run: number;
+  from: number;
+  offset: number;
+  size: number;
+  text: string;
+};
+
+export type MachineListing = {
   path: string;
   parent: string | null;
-  entries: FsEntry[];
-  error: string | null;
+  file: string | null;
+  entries: Entry[];
   total: number;
-  truncated: boolean;
-}
+  cut: boolean;
+};
 
-export interface JobImage {
+export type PageData = {
   name: string;
-  root: number;
-  url: string;
-}
+  version: string;
+  group: string;
+  machine: string;
+  brand: Brand | null;
+  mark: string;
+  port: number;
+  ai_able: string[];
+};
 
-export interface JobImages {
-  images: JobImage[];
-  truncated: boolean;
-}
+export type Passed = {
+  ok: true;
+  notices: Notice[];
+};
+
+export type Problem = {
+  path: (string | number)[];
+  kind: string;
+  message: string;
+};
+
+export type Problems = {
+  ok: false;
+  problems: Problem[];
+};
+
+export type ProjectDeleted = {
+  deleted: string;
+};
+
+export type Local = {
+  kind: "local";
+  setup: string[];
+};
+
+export type Ssh = {
+  kind: "ssh";
+  host: string;
+  setup: string[];
+};
+
+export type Container = {
+  kind: "container";
+  engine: "docker" | "podman" | "apptainer";
+  image: string;
+};
+
+export type Slurm = {
+  kind: "slurm";
+  partition: string | null;
+  cpus: number | null;
+  gpus: number | null;
+  mem: string | null;
+  time_minutes: number | null;
+  extra: string[];
+  setup: string[];
+};
+
+export type Pbs = {
+  kind: "pbs";
+  partition: string | null;
+  cpus: number | null;
+  gpus: number | null;
+  mem: string | null;
+  time_minutes: number | null;
+  extra: string[];
+  setup: string[];
+};
+
+export type Location = Local | Ssh | Container | Slurm | Pbs;
+
+export type Project = {
+  format: 1;
+  roots: string[];
+  locations: { [key: string]: Location };
+  defaults: { [key: string]: { [key: string]: JsonValue } };
+  ai_destructive: boolean;
+};
+
+export type ProjectList = {
+  projects: { [key: string]: Project };
+  refused: { [key: string]: string };
+  kinds: { [key: string]: { [key: string]: JsonValue } };
+};
+
+export type Replaced = {
+  kind: "run" | "file" | "folder" | "job";
+  setting: string | null;
+  path: string;
+  said: string;
+};
+
+export type Refused = {
+  error: string;
+  problems?: Problem[];
+  replaced?: Replaced[];
+};
+
+export type SchemaNode = { [key: string]: unknown };
+
+export type Key = string | (string | number)[];
+
+export type Value = string | number | boolean | null;
+
+export type Hinted = {
+  positional: boolean;
+  short: string | null;
+  flag: string | null;
+  envvar: string | null;
+  group: string | null;
+};
+
+export type Setting = {
+  keys: Key[];
+  required: boolean;
+  secret: boolean;
+  settable: boolean;
+  why: string | null;
+  applies_when: { [key: string]: Value[] }[] | null;
+  output: boolean;
+  hint: Hinted | null;
+  group: string | null;
+  settings: { [key: string]: Setting } | null;
+  whole: string | null;
+};
+
+export type Description = {
+  version: number;
+  root: boolean;
+  schema: SchemaNode;
+  settings: { [key: string]: Setting };
+};
+
+export type Row = {
+  words: string[];
+  help: string;
+  marks: string[];
+  description?: Description;
+  error?: string;
+};
+
+export type Saved = {
+  name: string;
+  project: Project;
+};
+
+export type Stopped = {
+  job: Summary;
+  sent: boolean;
+};
+
+export type Tooled = {
+  name: string;
+  distribution: string;
+  program: string | null;
+  version: string | null;
+  error: string | null;
+  commands: Row[];
+};
+
+export type ToolList = {
+  tools: Tooled[];
+};

@@ -1,0 +1,115 @@
+#!/bin/sh
+# A stand-in for PBS's qsub, for the tests and the manual workflows.
+#
+# It takes the options a job's start gives (-V, -S SHELL, -N NAME, -o PATH,
+# -j oe, -r n or y) and one script, and exits 2 on any other option. A name is
+# refused as qsub refuses an illegal one unless it starts with a letter and
+# holds at most 15 letters and digits. It reads the script's #PBS lines as
+# qsub does, up to the first line that is no comment, and refuses a directive
+# it does not know: it knows -q QUEUE, -l select=1:..., -l walltime=HH:MM:SS,
+# -l place=..., -A ACCOUNT, -P PROJECT and -m EVENTS. Where
+# $STANDIN_STATE/queues exists, a queue it does not list is refused as qsub
+# refuses it: a line on standard error, status 1.
+#
+# A job it takes is the folder $STANDIN_STATE/pbs/<id>, the ids 1234.pbs01
+# onwards: a copy of the script, as PBS keeps one; its name, queue, shell,
+# output file and the resources of its chunk (ncpus=1 where it asks for none);
+# and "state", the job_state qstat answers, Q at first, written
+# last, beside and renamed, so that qstat never reads it half written.
+# standin-pbs-node runs it. The mode in $STANDIN_STATE/qsub says what follows:
+# run (where there is no mode) answers the id and runs the job at once; hold
+# answers the id and leaves the job queued until it is run; silent takes the
+# job and never answers. Every call is appended to $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+{ printf '%s' qsub; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+shell=/bin/sh name= output=
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    -V) ;;
+    -S) shell=${2:?}; shift ;;
+    -N) name=${2:?}; shift ;;
+    -o) output=${2:?}; shift ;;
+    -j)
+      [ "${2:-}" = oe ] || { printf '%s\n' 'qsub: illegal -j value' >&2; exit 2; }
+      shift
+      ;;
+    -r)
+      case ${2:-} in
+        n | y) ;;
+        *) printf '%s\n' 'qsub: illegal -r value' >&2; exit 2 ;;
+      esac
+      shift
+      ;;
+    -*) printf "qsub: unrecognized option '%s'\n" "$1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+  shift
+done
+if [ "$#" -ne 1 ]; then
+  printf '%s\n' 'qsub stand-in: give one script and nothing after it' >&2
+  exit 2
+fi
+script=$1
+if [ ! -r "$script" ]; then
+  printf 'qsub: cannot read the script %s\n' "$script" >&2
+  exit 1
+fi
+if [ -z "$name" ]; then
+  name=${script##*/}
+fi
+case $name in
+  [A-Za-z]*) ;;
+  *) printf '%s\n' 'qsub: illegal -N value' >&2; exit 2 ;;
+esac
+case $name in
+  *[!A-Za-z0-9]* | ????????????????*)
+    printf '%s\n' 'qsub: illegal -N value' >&2
+    exit 2
+    ;;
+esac
+queue= chunk=ncpus=1
+while IFS= read -r line; do
+  case $line in
+    '#PBS '*) directive=${line#'#PBS '} ;;
+    '#'* | '') continue ;;
+    *) break ;;
+  esac
+  case $directive in
+    '-q '*) queue=${directive#-q } ;;
+    '-l select=1:'*) chunk=${directive#'-l select=1:'} ;;
+    '-l select=1' | '-l place='*) ;;
+    '-l walltime='[0-9][0-9]:[0-5][0-9]:[0-5][0-9]) ;;
+    '-l walltime='[0-9][0-9][0-9]:[0-5][0-9]:[0-5][0-9]) ;;
+    '-A '* | '-P '* | '-m '*) ;;
+    *) printf "qsub: unrecognized option '%s'\n" "$directive" >&2; exit 2 ;;
+  esac
+done <"$script"
+if [ -n "$queue" ] && [ -e "$state/queues" ] &&
+  ! grep -qxF -- "$queue" "$state/queues"; then
+  printf '%s\n' 'qsub: Unknown queue' >&2
+  exit 1
+fi
+mkdir -p "$state/pbs"
+number=1234
+while ! mkdir "$state/pbs/$number.pbs01" 2>/dev/null; do
+  number=$((number + 1))
+done
+id=$number.pbs01
+job=$state/pbs/$id
+cp "$script" "$job/script"
+printf '%s\n' "$name" >"$job/name"
+printf '%s\n' "${queue:-workq}" >"$job/queue"
+printf '%s\n' "$shell" >"$job/shell"
+printf '%s\n' "$chunk" >"$job/chunk"
+printf '%s\n' "${output:-$PWD/$name.o$number}" >"$job/output"
+printf '%s\n' Q >"$job/state.new" && mv "$job/state.new" "$job/state"
+mode=$(cat "$state/qsub" 2>/dev/null)
+case ${mode:-run} in
+  run | hold) ;;
+  silent) exec sleep 3600 ;;
+  *) printf 'qsub stand-in: no mode %s\n' "$mode" >&2; exit 2 ;;
+esac
+printf '%s\n' "$id"
+if [ "${mode:-run}" = run ]; then
+  "$(dirname "$0")/standin-pbs-node" "$job" </dev/null >/dev/null 2>&1 &
+fi

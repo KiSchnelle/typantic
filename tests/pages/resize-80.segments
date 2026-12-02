@@ -1,0 +1,30 @@
+bold:'Resize every image in a folder.'
+(empty line)
+head:'USAGE' | rule:' ──────────────────────────────────────────────────────────────────────────'
+flag:'imgtool resize' | plain:' [OPTIONS] SOURCE'
+(empty line)
+head:'ARGUMENTS' | rule:' ──────────────────────────────────────────────────────────────────────'
+flag:'SOURCE' | plain:' <path>' | rule:' · · · · · · · ' | plain:'Folder with the images.'
+rule:'└ ' | accent:'required'
+(empty line)
+head:'OPTIONS' | rule:' ────────────────────────────────────────────────────────────────────────'
+flag:'--width' | plain:' <int>' | rule:' · · · · · · · ' | plain:'Width in pixels.'
+rule:'└ ' | mark:'at least ' | plain:'100' | mark:'; default ' | plain:'800'
+flag:'--format' | plain:' <png|jpeg>' | rule:' · · · · ' | plain:'File format.'
+rule:'└ ' | mark:'default ' | plain:'png'
+flag:'--quality' | plain:' <int>' | rule:' · · · · · · ' | plain:'JPEG quality.'
+rule:'└ ' | accent:'only with --format jpeg' | mark:'; default ' | plain:'90'
+flag:'--fast' | mark:' / ' | flag:'--no-fast' | rule:'  · · · · ' | plain:'Skip the slow checks.'
+rule:'└ ' | mark:'default ' | plain:'off'
+flag:'--token' | plain:' <text|@file>' | rule:'  · · · ' | plain:'Access token.'
+rule:'└ ' | accent:'secret, never shown' | mark:'; env ' | plain:'IMGTOOL_TOKEN'
+mark:'or ' | plain:'--token @FILE' | mark:' to read it from a file'
+(empty line)
+head:'OUTPUT' | rule:' ─────────────────────────────────────────────────────────────────────────'
+flag:'-o' | mark:', ' | flag:'--output' | plain:' <path>' | rule:' · · · · ' | plain:'Where the resized images go.'
+rule:'└ ' | mark:'default ' | plain:'resized'
+(empty line)
+head:'HELP' | rule:' ───────────────────────────────────────────────────────────────────────────'
+flag:'-h' | mark:', ' | flag:'--help' | rule:'  · · · · · · · · ' | plain:'Show this page.'
+flag:'--config' | plain:' <file>' | rule:' · · · · · · ' | plain:'Read the settings from a YAML or JSON file.'
+flag:'--generate-config' | plain:' <file>' | plain:'Write a config template (- for standard output).'

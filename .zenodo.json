@@ -1,7 +1,9 @@
 {
   "upload_type": "software",
-  "title": "typantic: Type-safe interfaces from Pydantic v2 models",
-  "description": "Type-safe interfaces from one Pydantic v2 model: a Typer CLI, plus an optional FastAPI web form and a job launcher + dashboard. Define your config once; no duplication, no drift.",
+  "title": "typantic: interfaces from a pydantic settings model",
+  "description": "Interfaces from one pydantic settings model and the function that takes it: a command line, settings files, a web page that launches and follows jobs on its own machine, at Slurm or PBS, over ssh or in a container, and an MCP server through which AI programs use it.",
+  "version": "1.0.0",
+  "publication_date": "2026-12-02",
   "license": "MIT",
   "access_right": "open",
   "creators": [
@@ -11,12 +13,12 @@
     }
   ],
   "keywords": [
-    "typer",
     "pydantic",
     "pydantic-v2",
     "cli",
-    "fastapi",
+    "settings",
+    "json-schema",
     "job-launcher",
-    "json-schema"
+    "mcp"
   ]
 }

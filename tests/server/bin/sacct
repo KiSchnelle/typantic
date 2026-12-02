@@ -1,0 +1,45 @@
+#!/bin/sh
+# A stand-in for Slurm's sacct, for the tests and the manual workflows.
+#
+# It takes -X, -n, --parsable2, -j ID and -o State, and exits 2 on any other
+# option or field. It prints the state of the job of the sbatch stand-in with
+# that id, after the header "State" where -n is not given, and nothing for an
+# id it does not know, a job sbatch sent to another cluster included, as sacct
+# answers without -M. The mode in $STANDIN_STATE/sacct changes that: off
+# answers as Slurm without accounting does, a line on standard error, status
+# 1; late answers RUNNING, as accounting that has not recorded the job's end
+# yet. Every call is appended to $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+{ printf '%s' sacct; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+header=1 id= fields=
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    -X | --parsable2) ;;
+    -n) header= ;;
+    -j) id=$2; shift ;;
+    -o) fields=$2; shift ;;
+    *) printf "sacct: unrecognized option '%s'\n" "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [ -z "$id" ] || [ "$fields" != State ]; then
+  printf '%s\n' 'sacct stand-in: give -j ID and -o State' >&2
+  exit 2
+fi
+case $(cat "$state/sacct" 2>/dev/null) in
+  off)
+    printf '%s\n' 'Slurm accounting storage is disabled' >&2
+    exit 1
+    ;;
+  late) word=RUNNING ;;
+  *) word=$(cat "$state/jobs/$id/state" 2>/dev/null) ;;
+esac
+if [ -e "$state/jobs/$id/cluster" ]; then
+  word=
+fi
+if [ -n "$header" ]; then
+  printf '%s\n' State
+fi
+if [ -n "$word" ]; then
+  printf '%s\n' "$word"
+fi

@@ -1,0 +1,50 @@
+#!/bin/sh
+# A stand-in for Slurm's squeue, for the tests and the manual workflows.
+#
+# It takes -h, -u UID and -o '%i %T', and exits 2 on any other option or
+# format. It prints "<id> <STATE>" for every job of the sbatch stand-in that is
+# pending, running or completing, as squeue does without a --states option: a
+# running job that scancel stopped is COMPLETING until its script has ended.
+# It answers for this cluster alone, as squeue does without -M: a job sbatch
+# sent to another cluster is not listed.
+# The sbatch stand-in's jobs are the caller's, and only -u with the caller's
+# numeric user id (id -u) lists them: any other value, a name too, lists none.
+# Without -h a header line comes first. Where $STANDIN_STATE/squeue holds
+# "down", it answers as squeue does without its controller: a line on standard
+# error, status 1. Every call is appended to $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+{ printf '%s' squeue; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+header=1 format= user=
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    -h) header= ;;
+    -u) user=$2; shift ;;
+    -o) format=$2; shift ;;
+    *) printf "squeue: unrecognized option '%s'\n" "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [ "$format" != '%i %T' ]; then
+  printf 'squeue stand-in: no format %s\n' "$format" >&2
+  exit 2
+fi
+if [ "$(cat "$state/squeue" 2>/dev/null)" = down ]; then
+  printf '%s\n' 'slurm_load_jobs error: Unable to contact slurm controller (connect failure)' >&2
+  exit 1
+fi
+if [ -n "$header" ]; then
+  printf '%s\n' 'JOBID STATE'
+fi
+if [ -n "$user" ] && [ "$user" != "$(id -u)" ]; then
+  exit 0
+fi
+for job in "$state"/jobs/*; do
+  [ -f "$job/state" ] && [ ! -e "$job/cluster" ] || continue
+  word=$(cat "$job/state")
+  if [ "$word" = RUNNING ] && [ -e "$job/cancelled" ]; then
+    word=COMPLETING
+  fi
+  case $word in
+    PENDING | RUNNING | COMPLETING) printf '%s %s\n' "${job##*/}" "$word" ;;
+  esac
+done

@@ -1,100 +1,70 @@
 [project]
 name = "typantic"
-version = "0.9.0"
-description = "Type-safe interfaces from Pydantic v2 models: Typer CLIs, plus an optional FastAPI web launcher + dashboard."
+version = "1.0.0"
+description = "A command line, settings files, a web page for jobs and an MCP server, from a pydantic settings model and a function."
 readme = "README.md"
-license = "MIT"
-# Ship the licence text itself, not just the SPDX expression: MIT asks that the
-# notice travel with the code, and uv_build includes no licence file by default.
-license-files = ["LICENSE"]
+license = "MIT AND OFL-1.1"
+# Ship the licence texts themselves, not just the SPDX expression: MIT asks that
+# the notice travel with the code, and uv_build includes no licence file by
+# default. The page's three typefaces, packed into the built archives, are
+# under the SIL Open Font License; React, React DOM and scheduler, packed
+# into its script, and Tailwind's base styles, written into its style sheet,
+# under MIT. Their texts are kept in web/licenses/.
+license-files = ["LICENSE", "web/licenses/*.txt"]
 requires-python = ">=3.12"
 authors = [
     { name = "Kilian Schnelle", email = "kilian.schnelle@kischnelle.dev" },
 ]
 keywords = [
-    "typer",
     "pydantic",
     "pydantic-v2",
     "cli",
-    "pydantic-cli",
-    "typer-cli",
     "command-line",
     "argument-parsing",
     "validation",
     "config",
     "settings",
-    "fastapi",
-    "web",
-    "dashboard",
-    "job-launcher",
+    "yaml",
     "json-schema",
+    "web",
+    "job-launcher",
     "slurm",
     "pbs",
+    "ssh",
     "docker",
     "podman",
     "apptainer",
-    "ssh",
+    "mcp",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Environment :: Console",
     "Environment :: Web Environment",
     "Framework :: Pydantic",
     "Framework :: Pydantic :: 2",
-    "Framework :: FastAPI",
-    "Operating System :: OS Independent",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
     "Topic :: Software Development :: Libraries :: Python Modules",
-    "Topic :: Internet :: WWW/HTTP",
     "Topic :: Utilities",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
-    "Programming Language :: Python :: 3.15",
     "Typing :: Typed",
 ]
-dependencies = ["pydantic>=2.14.2", "pyyaml>=6.0.3", "typer>=0.27.3"]
-
-[project.optional-dependencies]
-# The web launcher/dashboard. The base install pulls none of these; `import
-# typantic` never imports fastapi. Only `typantic[web]` (and `typantic.web`)
-# does. Pillow powers the generic output-image gallery (pure imaging, no torch).
-web = [
-    "fastapi>=0.162.0",
+dependencies = [
+    # The worker threads of the AI programs' calls at their addresses.
+    "anyio>=4.16.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    # The server: `typantic serve`.
+    "starlette>=1.10.0",
     "uvicorn>=0.54.0",
-    "websockets>=17.4",
-    "pillow>=13.0.0",
 ]
 
 [project.scripts]
-typantic = "typantic._cli:main"
-
-# Built-in launch backends for `typantic[web]`, discovered by the launcher.
-# Third-party backends register under the same group.
-[project.entry-points."typantic.web_backends"]
-local = "typantic.web.backends.local:LocalBackend"
-ssh = "typantic.web.backends.ssh:SshBackend"
-slurm = "typantic.web.backends.slurm:SlurmBackend"
-pbs = "typantic.web.backends.pbs:PbsBackend"
-docker = "typantic.web.backends.container:docker_backend"
-podman = "typantic.web.backends.container:podman_backend"
-apptainer = "typantic.web.backends.apptainer:ApptainerBackend"
-
-[dependency-groups]
-dev = [
-    "mypy>=2.4.1",
-    "pytest>=9.2.0",
-    "pytest-cov>=7.1.0",
-    "ruff>=0.17.3",
-    "types-pyyaml>=6.0.12.20261103",
-    # Exercise the [web] surface in the test suite so the 100% gate covers it.
-    "fastapi>=0.162.0",
-    "uvicorn>=0.54.0",
-    "websockets>=17.4",
-    "pillow>=13.0.0",
-    "httpx2>=2.16.0",
-]
+typantic = "typantic.server:app.main"
 
 [project.urls]
 Homepage = "https://github.com/KiSchnelle/typantic"
@@ -102,30 +72,54 @@ Repository = "https://github.com/KiSchnelle/typantic"
 Issues = "https://github.com/KiSchnelle/typantic/issues"
 Changelog = "https://github.com/KiSchnelle/typantic/blob/main/CHANGELOG.md"
 
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    # The suite runs on every core: `pytest -n auto`.
+    "pytest-xdist>=3.8.0",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
+    # starlette's test client, for the server's tests, runs on httpx2.
+    "httpx2>=2.16.2",
+    # A tool to test the server with, installed from its own small project.
+    "imgtool",
+    # MCP's own client, to hold `mcp NAME` to both forms of MCP.
+    "mcp>=2.3.0",
+]
+
+[tool.uv.sources]
+imgtool = { path = "tests/toolbox", editable = true }
+
+# uv_build, with the page built from web/ before a source archive or a wheel
+# (build_page.py); an editable install runs no npm.
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "build_page"
+backend-path = ["."]
+
+[tool.uv.build-backend]
+source-include = ["build_page.py"]
+
 [tool.coverage.run]
-source = ["src/typantic"]
+source = ["src"]
 branch = true
 
 [tool.coverage.report]
 show_missing = true
 fail_under = 100
-# Kept minimal: the Protocol's bare `...` bodies and coverage.py's escape hatch.
+# Kept minimal: a Protocol's bare `...` bodies and coverage.py's escape hatch.
 exclude_lines = [
     "pragma: no cover",
     "^\\s*\\.\\.\\.$",
 ]
 
-[build-system]
-requires = ["uv_build>=0.13.7,<0.14.0"]
-build-backend = "uv_build"
-
-[tool.uv.build-backend]
-module-root = "src"
-module-name = "typantic"
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=typantic --cov-report=term-missing"
+# Shared test modules (the type catalogue) import from any test directory.
+pythonpath = ["tests"]
+addopts = "--cov --cov-report=term-missing"
 
 [tool.ruff]
 target-version = "py312"
@@ -142,19 +136,6 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# A runnable demo app: a deferred Pillow import and non-crypto randomness are
-# fine, and it is a standalone project (not part of the typantic package).
-"examples/**" = ["PLC0415", "S311", "INP001"]
-# Dev codegen (gen_types.py): a standalone script, not an importable package.
-"scripts/**" = ["INP001"]
-# Typer commands legitimately use boolean flag options with defaults, and a
-# serve command maps a settings model's worth of options onto flags.
-"src/typantic/_cli.py" = ["FBT001", "FBT002"]
-"src/typantic/web/cli.py" = ["FBT001", "FBT002", "PLR0913", "PLR0917"]
-"src/typantic/web/server.py" = ["PLR0913"]
-# FastAPI's Depends()/Query()/Header() default idiom reads as a function call,
-# and a route may legitimately expose a boolean query flag with a default.
-"src/typantic/web/api.py" = ["B008", "FBT001", "FBT002"]
 "tests/**" = [
     "S101",    # assert is fine in tests
     "D100",    # no module docstring needed
@@ -176,6 +157,17 @@ ignore = [
     "S105",    # hardcoded test tokens/passwords are fine
     "S106",
 ]
+# Sample data: a literal True is an input, and a naive datetime is the value a
+# naive input validates to.
+"tests/catalogue.py" = ["FBT003", "DTZ001"]
+# The server's modules reach the package's own by a relative import: an absolute
+# one would spell the package's name, which only its names module does.
+"src/*/server/**" = ["TID252"]
+# The manual workflows: scripts run by hand, which print what they see, run the
+# server's console script and the system's ps, and compare with literal values.
+"manual_tests/**" = ["INP001", "T201", "PLR2004", "S603", "S607"]
+# A script run by hand from the repository's root, outside any package.
+"scripts/**" = ["INP001"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -184,9 +176,6 @@ convention = "google"
 docstring-code-format = true
 
 [tool.mypy]
-disallow_untyped_defs = true
-disallow_untyped_calls = true
-disallow_incomplete_defs = true
 strict = true
 exclude = '(?:^|/)(tests|dist)(?:/|$)'
 

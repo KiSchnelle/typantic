@@ -1,0 +1,304 @@
+{
+  "local": {
+    "additionalProperties": false,
+    "description": "This machine.",
+    "properties": {
+      "kind": {
+        "const": "local",
+        "title": "Kind",
+        "type": "string"
+      },
+      "setup": {
+        "description": "Lines of shell the job runs before the tool starts, one per line, such as module load cuda.",
+        "items": {
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+          "type": "string"
+        },
+        "title": "Before the tool",
+        "type": "array"
+      }
+    },
+    "required": [
+      "kind"
+    ],
+    "title": "Local",
+    "type": "object"
+  },
+  "ssh": {
+    "additionalProperties": false,
+    "description": "Another machine, reached over ssh.",
+    "properties": {
+      "kind": {
+        "const": "ssh",
+        "title": "Kind",
+        "type": "string"
+      },
+      "host": {
+        "description": "The host as ssh takes it; its user, port and key come from ~/.ssh/config.",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.@-]*$",
+        "title": "Host",
+        "type": "string"
+      },
+      "setup": {
+        "description": "Lines of shell the job runs before the tool starts, one per line, such as module load cuda.",
+        "items": {
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+          "type": "string"
+        },
+        "title": "Before the tool",
+        "type": "array"
+      }
+    },
+    "required": [
+      "kind",
+      "host"
+    ],
+    "title": "Ssh",
+    "type": "object"
+  },
+  "container": {
+    "additionalProperties": false,
+    "description": "A container on this machine.",
+    "properties": {
+      "kind": {
+        "const": "container",
+        "title": "Kind",
+        "type": "string"
+      },
+      "engine": {
+        "enum": [
+          "docker",
+          "podman",
+          "apptainer"
+        ],
+        "title": "Engine",
+        "type": "string"
+      },
+      "image": {
+        "description": "An image name for docker and podman; a .sif file or a URI for apptainer.",
+        "pattern": "^[^-\\s\\x00][^\\s\\x00]*$",
+        "title": "Image",
+        "type": "string"
+      }
+    },
+    "required": [
+      "kind",
+      "engine",
+      "image"
+    ],
+    "title": "Container",
+    "type": "object"
+  },
+  "slurm": {
+    "additionalProperties": false,
+    "description": "A Slurm cluster, from this machine.",
+    "properties": {
+      "kind": {
+        "const": "slurm",
+        "title": "Kind",
+        "type": "string"
+      },
+      "partition": {
+        "anyOf": [
+          {
+            "pattern": "^[^\\s#\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Slurm's partition; PBS's queue.",
+        "title": "Partition"
+      },
+      "cpus": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CPUs.",
+        "title": "Cpus"
+      },
+      "gpus": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "GPUs.",
+        "title": "Gpus"
+      },
+      "mem": {
+        "anyOf": [
+          {
+            "pattern": "^[^\\s#\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Memory in the scheduler's syntax: Slurm 32G, PBS 32gb.",
+        "title": "Mem"
+      },
+      "time_minutes": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The time limit in minutes.",
+        "title": "Time Minutes"
+      },
+      "extra": {
+        "description": "Directive lines as written after #SBATCH or #PBS.",
+        "items": {
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+          "type": "string"
+        },
+        "title": "Extra",
+        "type": "array"
+      },
+      "setup": {
+        "description": "Lines of shell the job runs before the tool starts, one per line, such as module load cuda.",
+        "items": {
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+          "type": "string"
+        },
+        "title": "Before the tool",
+        "type": "array"
+      }
+    },
+    "required": [
+      "kind"
+    ],
+    "title": "Slurm",
+    "type": "object"
+  },
+  "pbs": {
+    "additionalProperties": false,
+    "description": "A PBS cluster, from this machine.",
+    "properties": {
+      "kind": {
+        "const": "pbs",
+        "title": "Kind",
+        "type": "string"
+      },
+      "partition": {
+        "anyOf": [
+          {
+            "pattern": "^[^\\s#\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Slurm's partition; PBS's queue.",
+        "title": "Partition"
+      },
+      "cpus": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CPUs.",
+        "title": "Cpus"
+      },
+      "gpus": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "GPUs.",
+        "title": "Gpus"
+      },
+      "mem": {
+        "anyOf": [
+          {
+            "pattern": "^[^\\s#\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]+$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Memory in the scheduler's syntax: Slurm 32G, PBS 32gb.",
+        "title": "Mem"
+      },
+      "time_minutes": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The time limit in minutes.",
+        "title": "Time Minutes"
+      },
+      "extra": {
+        "description": "Directive lines as written after #SBATCH or #PBS.",
+        "items": {
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+          "type": "string"
+        },
+        "title": "Extra",
+        "type": "array"
+      },
+      "setup": {
+        "description": "Lines of shell the job runs before the tool starts, one per line, such as module load cuda.",
+        "items": {
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+          "type": "string"
+        },
+        "title": "Before the tool",
+        "type": "array"
+      }
+    },
+    "required": [
+      "kind"
+    ],
+    "title": "Pbs",
+    "type": "object"
+  }
+}

@@ -4,45 +4,32 @@ on:
   release:
     types: [published]
 
-# Least privilege for every job that does not override it -- including jobs added
-# later, which would otherwise silently inherit the repository default.
+# Least privilege for every job that does not override it, including jobs added
+# later, which would otherwise inherit the repository default.
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Run tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - run: uv sync --dev --frozen
-      - run: uv run pytest
+  # Every check CI runs, on the release's commit.
+  checks:
+    uses: ./.github/workflows/ci.yml
 
   build:
     name: Build distribution
-    needs: test
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      # Build the dashboard SPA first — `uv build` does NOT run npm, so without
-      # this the wheel would ship without the UI.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # uv build builds the page from web/ with npm before the package.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
-      - run: npm ci
-        working-directory: web
-      - run: npm run build
-        working-directory: web
+          node-version: "26"
       - run: uv build
-      # Fail loudly if the built SPA didn't make it into the wheel.
-      - name: verify the SPA is in the wheel
-        run: unzip -l dist/*.whl | grep -q 'web_dist/index.html'
+      - name: the page is in the wheel
+        run: unzip -l dist/*.whl | grep -q 'typantic/server/page/index.html'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-package-distributions

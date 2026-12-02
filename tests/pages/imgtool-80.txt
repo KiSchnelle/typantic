@@ -1,0 +1,15 @@
+Resize images and train a model on them.
+
+USAGE ──────────────────────────────────────────────────────────────────────────
+  imgtool [OPTIONS] COMMAND
+
+COMMANDS ───────────────────────────────────────────────────────────────────────
+  resize  · · · · · · · · · · Resize every image in a folder.
+  train · · · · · · · · · · · Train a model on the resized images.
+
+OPTIONS ────────────────────────────────────────────────────────────────────────
+  --version · · · · · · · · · Show the version.
+  --completion <shell>  · · · Print a completion script for bash, zsh or fish.
+
+HELP ───────────────────────────────────────────────────────────────────────────
+  -h, --help  · · · · · · · · Show this page.

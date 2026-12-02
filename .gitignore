@@ -40,11 +40,23 @@ dmypy.json
 
 # Ruff stuff:
 .ruff_cache/
+
+# pytest
+.pytest_cache/
+
+# What the manual workflows make
+manual_tests/artifacts/
+
 # Coverage artifacts
 .coverage
+.coverage.*
 htmlcov/
+coverage/
 
-# Built SPA (produced by `make frontend`; baked into the wheel, not committed)
-src/typantic/web/web_dist/
-# Frontend deps
-web/node_modules/
+# Node
+node_modules/
+npm-debug.log*
+*.tsbuildinfo
+
+# The page, built from web/ into the package
+src/*/server/page/

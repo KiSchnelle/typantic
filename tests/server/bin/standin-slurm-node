@@ -1,0 +1,49 @@
+#!/bin/sh
+# Runs one job the sbatch stand-in took, as a node of the cluster does:
+#
+#   standin-slurm-node $STANDIN_STATE/jobs/<id>
+#
+# Only a pending job runs. It writes its process group into the job's "pgid",
+# its state RUNNING, then runs the copy of the script with /bin/sh in the
+# job's folder, SLURM_JOB_ID set, standard input /dev/null and its output
+# appended to the job's output file (emptied first where the open mode is
+# truncate). Its state is then the word sacct gives: "CANCELLED by <uid>"
+# where scancel stopped it; TIMEOUT where a TERM ended it while
+# $STANDIN_STATE/timeout exists, as Slurm's time limit does; else COMPLETED
+# for status 0 and FAILED for any other. The pgid and the state are each
+# written beside and renamed, so that squeue and sacct never read one half
+# written.
+job=${1:?}
+state=${job%/*/*}
+if [ "$(cat "$job/state")" != PENDING ]; then
+  printf '%s is not pending\n' "$job" >&2
+  exit 1
+fi
+put() {
+  printf '%s\n' "$2" >"$job/$1.new" && mv "$job/$1.new" "$job/$1"
+}
+put pgid "$(ps -o pgid= -p "$$" | tr -d ' ')"
+put state RUNNING
+termed=
+trap 'termed=1' TERM
+output=$(cat "$job/output")
+if [ "$(cat "$job/open")" = truncate ]; then
+  : >"$output"
+fi
+(
+  cd "$(cat "$job/chdir")" &&
+    SLURM_JOB_ID=${job##*/} &&
+    export SLURM_JOB_ID &&
+    exec /bin/sh "$job/script"
+) </dev/null >>"$output" 2>&1
+status=$?
+if [ -e "$job/cancelled" ]; then
+  word="CANCELLED by $(id -u)"
+elif [ -n "$termed" ] && [ -e "$state/timeout" ]; then
+  word=TIMEOUT
+elif [ "$status" -eq 0 ]; then
+  word=COMPLETED
+else
+  word=FAILED
+fi
+put state "$word"

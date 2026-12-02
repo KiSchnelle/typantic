@@ -1,189 +1,162 @@
-"""Generate ``web/src/types.ts`` from the Pydantic models in ``models.py``.
+"""Write the page's ``web/src/types.ts`` from the server's typed answers.
 
-The dashboard's TypeScript types are a projection of the web API's Pydantic
-models. Rather than mirror them by hand, where a field added to a model but not
-to ``types.ts`` would go unnoticed, this emits the whole file from
-``typantic.web.models``.
+Every type the server's ``answers`` module exports becomes a TypeScript type of
+the same name, with each type it refers to, a command's description and its
+settings among them: a ``TypedDict`` an object type (a key that is not required
+is optional), a pydantic model the object its JSON holds (every field, as the
+server writes them all), a type alias a type of its own, a ``Literal`` a union
+of its values; in a union, types that TypeScript writes alike are written once.
+The job's states and the command's marks also become ``as const`` tuples,
+``STATES`` and ``MARKS``, for maps that name every one. Run from the
+repository's root::
 
-Usage::
-
-    python scripts/gen_types.py            # (re)write web/src/types.ts
-    python scripts/gen_types.py --check     # exit 1 if the file is out of date
-
-The ``--check`` form is the CI drift guard. A couple of frontend-only shapes
-(``JsonSchema``, ``JobQuery``) have no Pydantic source and are emitted verbatim
-from ``_STATIC`` below.
+    uv run python scripts/gen_types.py          # write the file
+    uv run python scripts/gen_types.py --check  # exit 1 where it is stale
 """
 
 import sys
-from datetime import datetime
-from enum import Enum
+import types
+import typing
 from pathlib import Path
-from types import UnionType
-from typing import Any, Union, get_args, get_origin
+from typing import Any, Literal, TypeAliasType, get_args, get_origin, is_typeddict
 
-from pydantic import BaseModel
+from pydantic import BaseModel, JsonValue
 
-from typantic.web.models import (
-    TERMINAL_STATUSES,
-    ApiMeta,
-    BackendMeta,
-    CommandMeta,
-    DeleteRequest,
-    FsEntry,
-    FsListing,
-    History,
-    JobCompat,
-    JobImage,
-    JobImages,
-    JobPage,
-    JobRecord,
-    JobRemoval,
-    JobStatus,
-    LaunchPreview,
-    LaunchRequest,
-    Project,
-    ProjectGroup,
-)
+from typantic.command import Mark
+from typantic.server import answers
+from typantic.server.states import State
 
-_TYPES_TS = Path(__file__).resolve().parent.parent / "web" / "src" / "types.ts"
+TARGET = Path(__file__).parents[1] / "web" / "src" / "types.ts"
+"""The file written."""
 
-# Emitted in this order. Interface order is irrelevant to TypeScript (declarations
-# hoist), so this is just for readability.
-_MODELS: tuple[type[BaseModel], ...] = (
-    CommandMeta,
-    BackendMeta,
-    ApiMeta,
-    LaunchRequest,
-    LaunchPreview,
-    JobRecord,
-    JobCompat,
-    JobRemoval,
-    DeleteRequest,
-    JobPage,
-    Project,
-    ProjectGroup,
-    History,
-    FsEntry,
-    FsListing,
-    JobImage,
-    JobImages,
-)
+RENAMED = {"Record": "JobRecord", "State": "FinalState", "Node": "SchemaNode"}
+"""Types whose TypeScript name differs from their Python name, which TypeScript,
+the browser's own types or the job's state already take."""
 
-_HEADER = """\
-// AUTO-GENERATED from typantic/web/models.py by scripts/gen_types.py.
-// Do not edit by hand: run `make gen-types` after changing the models.
-// `python scripts/gen_types.py --check` fails CI if this file is out of date."""
+HEAD = """\
+// Written by scripts/gen_types.py from the server's typed answers; do not edit.
+// After a change to an answer, run: uv run python scripts/gen_types.py
 
-# Frontend-only shapes with no Pydantic source: a schema alias handed to RJSF and
-# the jobs-list query params (built client-side, never sent by the server).
-_STATIC = """\
-// A JSON Schema object (a command's --schema, or a backend's options); handed
-// straight to RJSF.
-export type JsonSchema = Record<string, unknown>;
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+"""
 
-// The jobs-list query params, assembled client-side (no server model).
-export interface JobQuery {
-  status?: JobStatus | "";
-  app?: string;
-  backend?: string;
-  project?: string;
-  ungrouped?: boolean;
-  q?: string;
-  sort?: string;
-  order?: "asc" | "desc";
-  limit?: number;
-  offset?: number;
-}"""
 
-_SCALARS: dict[object, str] = {
+class Writer:
+    """The TypeScript of each named type, written once, in the order first met."""
+
+    def __init__(self) -> None:
+        """Begin with no type written."""
+        self.written: dict[object, str] = {}
+        self.blocks: list[str] = []
+
+    def named(self, kind: object, name: str) -> str:
+        """The name of a type, writing its declaration the first time."""
+        if kind not in self.written:
+            self.written[kind] = name
+            self.blocks.append(self.declaration(kind, name))
+        return self.written[kind]
+
+    def declaration(self, kind: object, name: str) -> str:
+        """``export type <name> = …;`` for a typed dictionary, a model or an alias."""
+        if isinstance(kind, TypeAliasType):
+            return f"export type {name} = {self.ts(kind.__value__)};\n"
+        if is_typeddict(kind):
+            hints = typing.get_type_hints(kind).items()
+            optional: frozenset[str] = kind.__optional_keys__
+            fields = [(key, self.ts(hint), key in optional) for key, hint in hints]
+        else:
+            model = typing.cast("type[BaseModel]", kind)
+            fields = [
+                (key, self.ts(field.annotation), False)
+                for key, field in model.model_fields.items()
+            ]
+        lines = [f"  {key}{'?' * loose}: {text};" for key, text, loose in fields]
+        return f"export type {name} = {{\n" + "\n".join(lines) + "\n};\n"
+
+    def ts(self, kind: Any) -> str:  # noqa: ANN401, PLR0911 - one case per kind
+        """The TypeScript of a Python type."""
+        origin = get_origin(kind)
+        if kind is JsonValue:
+            return "JsonValue"
+        if isinstance(kind, TypeAliasType):
+            return self.named(kind, RENAMED.get(kind.__name__, kind.__name__))
+        if origin is typing.Annotated:
+            return self.ts(get_args(kind)[0])
+        if origin is Literal:
+            return " | ".join(_literal(value) for value in get_args(kind))
+        if origin in {typing.Union, types.UnionType}:
+            members = (self.ts(member) for member in get_args(kind))
+            return " | ".join(dict.fromkeys(members))
+        if origin in {list, tuple}:
+            inner = self.ts(get_args(kind)[0])
+            return f"({inner})[]" if " | " in inner else f"{inner}[]"
+        if origin is dict:
+            return f"{{ [key: string]: {self.ts(get_args(kind)[1])} }}"
+        if is_typeddict(kind) or (
+            isinstance(kind, type) and issubclass(kind, BaseModel)
+        ):
+            return self.named(kind, RENAMED.get(kind.__name__, kind.__name__))
+        return SCALARS[kind]
+
+
+SCALARS: dict[object, str] = {
     str: "string",
-    bool: "boolean",
     int: "number",
     float: "number",
-    datetime: "string",
+    bool: "boolean",
     type(None): "null",
     Any: "unknown",
 }
+"""The TypeScript of each plain type."""
 
 
-def ts_type(tp: object) -> str:
-    """Map a Python annotation to its TypeScript type expression."""
-    origin = get_origin(tp)
-    if origin is None:
-        return _ts_scalar(tp)
-    if origin in (list, set, frozenset):
-        (arg,) = get_args(tp)
-        return f"{ts_type(arg)}[]"
-    if origin is tuple:  # only variadic tuple[X, ...] is used
-        return f"{ts_type(get_args(tp)[0])}[]"
-    if origin is dict:
-        return "Record<string, unknown>"
-    if origin in (Union, UnionType):
-        args = get_args(tp)
-        parts = [ts_type(a) for a in args if a is not type(None)]
-        if type(None) in args:
-            parts.append("null")
-        return " | ".join(parts)
-    msg = f"Unmapped generic annotation: {tp!r}"
-    raise TypeError(msg)
+def _literal(value: object) -> str:
+    """A literal value as TypeScript writes it."""
+    if isinstance(value, str):
+        return f'"{value}"'
+    return str(value).lower() if isinstance(value, bool) else str(value)
 
 
-def _ts_scalar(tp: object) -> str:
-    mapped = _SCALARS.get(tp)
-    if mapped is not None:
-        return mapped
-    if isinstance(tp, type) and issubclass(tp, (Enum, BaseModel)):
-        return tp.__name__
-    msg = f"Unmapped annotation: {tp!r}"
-    raise TypeError(msg)
-
-
-def _interface(model: type[BaseModel]) -> str:
-    lines = [f"export interface {model.__name__} {{"]
-    for name, field in model.model_fields.items():
-        lines.append(f"  {name}: {ts_type(field.annotation)};")
-    for name, computed in model.model_computed_fields.items():
-        lines.append(f"  {name}: {ts_type(computed.return_type)};")
-    lines.append("}")
-    return "\n".join(lines)
-
-
-def _enum() -> str:
-    members = [f'"{member.value}"' for member in JobStatus]
-    terminals = [
-        f'"{member.value}"' for member in JobStatus if member in TERMINAL_STATUSES
-    ]
+def _tuple(name: str, alias: TypeAliasType) -> str:
+    """A literal type alias as an ``as const`` tuple and the type of its members."""
+    values = ", ".join(_literal(value) for value in get_args(alias.__value__))
+    every = f"{name.upper()}S"
     return (
-        f"export type JobStatus = {' | '.join(members)};\n\n"
-        "// Every status, in lifecycle order: the Jobs filter lists these.\n"
-        f"export const JOB_STATUSES: JobStatus[] = [{', '.join(members)}];\n\n"
-        f"export const TERMINAL_STATUSES: JobStatus[] = [{', '.join(terminals)}];"
+        f"export const {every} = [{values}] as const;\n"
+        f"export type {name} = (typeof {every})[number];\n"
     )
 
 
 def render() -> str:
-    """Return the full generated ``types.ts`` content."""
-    blocks = [_HEADER, _enum(), _STATIC, *(_interface(m) for m in _MODELS)]
-    return "\n\n".join(blocks) + "\n"
+    """The whole of ``types.ts``."""
+    writer = Writer()
+    writer.written[State] = "State"
+    writer.written[Mark] = "Mark"
+    for name in answers.__all__:
+        kind = getattr(answers, name)
+        if is_typeddict(kind) or isinstance(kind, TypeAliasType):
+            writer.named(kind, name)
+    blocks = [HEAD, _tuple("State", State), _tuple("Mark", Mark), *writer.blocks]
+    return "\n".join(blocks)
 
 
-def main() -> int:
-    """Write ``types.ts`` (or, with ``--check``, verify it is up to date)."""
-    content = render()
-    if "--check" in sys.argv[1:]:
-        current = _TYPES_TS.read_text() if _TYPES_TS.exists() else ""
-        if current != content:
-            sys.stdout.write(
-                f"{_TYPES_TS} is out of date. Run `make gen-types` and commit.\n",
-            )
-            return 1
-        sys.stdout.write(f"{_TYPES_TS} is up to date.\n")
-        return 0
-    _TYPES_TS.write_text(content)
-    sys.stdout.write(f"Wrote {_TYPES_TS}\n")
+def main(arguments: list[str]) -> int:
+    """Write the file, or with ``--check`` say whether it is stale; the status."""
+    text = render()
+    if arguments == ["--check"]:
+        if TARGET.read_text(encoding="utf-8") == text:
+            return 0
+        sys.stderr.write(f"{TARGET} is stale: run python scripts/gen_types.py\n")
+        return 1
+    TARGET.write_text(text, encoding="utf-8")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,51 @@
+## Settings for: imgtool resize --config FILE   (written by imgtool 1.2)
+## Resize every image in a folder.
+##
+## Nothing in this file is set yet. A line that starts with one "#" is a
+## setting, shown with its default: delete the "#" to set it, then change the
+## value. Lines that start with "##" are notes. A setting left commented
+## follows the tool's default, also after an upgrade; one you uncomment keeps
+## the value you gave it. Flags and environment variables win over this file.
+##
+## Required: source.
+
+## Folder with the images.
+## └ required
+source: ./photos
+
+## Width in pixels.
+## └ at least 100
+#width: 800
+
+## File format.
+## └ one of png, jpeg
+format: jpeg
+
+## JPEG quality.
+## └ only with --format jpeg
+quality: 80
+
+## Skip the slow checks.
+#fast: false
+
+## Labels written into each image.
+tags: [holiday, beach]
+
+## Thumbnail size, width then height.
+#size: [640, 480]
+
+## Intensity window. Left out, no window is applied.
+## └ not set unless given
+##   low: default 0
+##   high: default 1
+window: {low: 10, high: 200}
+
+## Access token.
+## └ secret, never shown; env IMGTOOL_TOKEN
+##   or --token @FILE to read it from a file
+## A secret is not written into this file.
+
+## OUTPUT ─────────────────────────────────────────────────────────────────────
+
+## Where the resized images go.
+#output: resized

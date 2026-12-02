@@ -1,0 +1,99 @@
+#!/bin/sh
+# A stand-in for PBS's qstat, for the tests and the manual workflows.
+#
+#   qstat -x -f ID...
+#
+# It takes -x, -f and the ids of the qsub stand-in's jobs, and exits 2 on any
+# other option, or without -f. For each id, in order, it prints a block as
+# qstat -f does: a line "Job Id: <id>", then indented "key = value" lines,
+# Job_Name, job_state and queue, and Exit_status and comment where the job has
+# them, then an empty line. A value that runs past the 78th column is folded
+# as qstat folds it: its pieces between commas go on while they fit, a piece
+# that does not starts a line of its own and is cut where a line is full, and
+# each line it goes on in starts with a tab. A finished job (job_state F) is shown with -x
+# alone; without it, qstat's line about it goes to standard error. Any other id
+# is answered on standard error, "qstat: Unknown Job Id <id>", and the status
+# is then 153. Where $STANDIN_STATE/qstat holds "nohistory", a finished job is
+# such an unknown id, as at a PBS that keeps no job history; "down" answers as
+# qstat does without its server: two lines on standard error, status 1. Every
+# call is appended to $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+{ printf '%s' qstat; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+# attribute NAME VALUE: the attribute's line, folded.
+attribute() {
+  printf '%s\n' "$2" | awk -v name="$1" '{
+    width = 78
+    start = length(name) + 7
+    printf "    %s = ", name
+    count = split($0, pieces, ",")
+    for (i = 1; i <= count; i++) {
+      piece = pieces[i]
+      if (length(piece) + start < width) {
+        printf "%s", piece
+        start += length(piece)
+      } else {
+        if (i > 1) {
+          printf "\n\t"
+          start = 9
+        }
+        for (j = 1; j <= length(piece); j++) {
+          printf "%s", substr(piece, j, 1)
+          if (++start > width) {
+            printf "\n\t"
+            start = 8
+          }
+        }
+      }
+      if (i < count) {
+        printf ","
+      }
+    }
+    printf "\n"
+  }'
+}
+full= history=
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    -f) full=1 ;;
+    -x) history=1 ;;
+    -*) printf "qstat: unrecognized option '%s'\n" "$1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+  shift
+done
+if [ -z "$full" ]; then
+  printf '%s\n' 'qstat stand-in: give -f' >&2
+  exit 2
+fi
+mode=$(cat "$state/qstat" 2>/dev/null)
+if [ "$mode" = down ]; then
+  printf '%s\n' 'Connection refused' 'qstat: cannot connect to server pbs01 (errno=111)' >&2
+  exit 1
+fi
+status=0
+for id in "$@"; do
+  job=$state/pbs/$id
+  word=$(cat "$job/state" 2>/dev/null)
+  if [ -z "$word" ] || { [ "$word" = F ] && [ "$mode" = nohistory ]; }; then
+    printf 'qstat: Unknown Job Id %s\n' "$id" >&2
+    status=153
+    continue
+  fi
+  if [ "$word" = F ] && [ -z "$history" ]; then
+    printf 'qstat: %s Job has finished, use -x or -H to obtain historical job information\n' "$id" >&2
+    status=35
+    continue
+  fi
+  printf 'Job Id: %s\n' "$id"
+  attribute Job_Name "$(cat "$job/name")"
+  attribute job_state "$word"
+  attribute queue "$(cat "$job/queue")"
+  if [ -e "$job/exit" ]; then
+    attribute Exit_status "$(cat "$job/exit")"
+  fi
+  if [ -e "$job/comment" ]; then
+    attribute comment "$(cat "$job/comment")"
+  fi
+  printf '\n'
+done
+exit "$status"

@@ -1,0 +1,43 @@
+#!/bin/sh
+# Runs one job the qsub stand-in took, as PBS's execution host does:
+#
+#   standin-pbs-node $STANDIN_STATE/pbs/<id>
+#
+# Only a queued job runs. It writes its process group into the job's "pgid",
+# the comment PBS gives a job it runs, which names the host and the chunk's
+# resources, and its job_state R; then it runs the copy of the script with the
+# shell qsub was given, in the home folder, as PBS starts a job, PBS_JOBID
+# set, standard input /dev/null, and its output and errors written into the
+# output file qsub was given. It lives through the TERM qdel sends the job's
+# processes. Once the script has ended, the job has an Exit_status, the
+# script's status, or 271 where qdel stopped it, the comment of a job that
+# finished, and its job_state F. Each of these files is written beside and
+# renamed, so that qstat never reads one half written.
+job=${1:?}
+if [ "$(cat "$job/state")" != Q ]; then
+  printf '%s is not queued\n' "$job" >&2
+  exit 1
+fi
+put() {
+  printf '%s\n' "$2" >"$job/$1.new" && mv "$job/$1.new" "$job/$1"
+}
+put pgid "$(ps -o pgid= -p "$$" | tr -d ' ')"
+ran="Job run at $(date '+%a %b %d at %H:%M') on ($(uname -n):$(cat "$job/chunk"))"
+put comment "$ran"
+put state R
+trap : TERM
+output=$(cat "$job/output")
+shell=$(cat "$job/shell")
+(
+  cd "${HOME:-/}" 2>/dev/null || cd /
+  PBS_JOBID=${job##*/}
+  export PBS_JOBID
+  exec "$shell" "$job/script"
+) </dev/null >"$output" 2>&1
+status=$?
+if [ -e "$job/deleted" ]; then
+  status=271
+fi
+put exit "$status"
+put comment "$ran and finished"
+put state F

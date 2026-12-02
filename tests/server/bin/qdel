@@ -1,0 +1,32 @@
+#!/bin/sh
+# A stand-in for PBS's qdel, for the tests and the manual workflows.
+#
+# It takes one job id of the qsub stand-in, and exits 2 on an option or
+# anything more. A queued job is deleted at once: its job_state is F, without
+# an Exit_status. A running one is marked deleted and its process group gets
+# TERM, as PBS sends it to the job's processes; it finishes once its script has
+# ended (standin-pbs-node). One marked deleted already is left as it is. Any
+# other id is answered as qdel answers an id it does not know: a line on
+# standard error, status 153. Every call is appended to $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+{ printf '%s' qdel; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+case ${1:-} in
+  -*) printf "qdel: unrecognized option '%s'\n" "$1" >&2; exit 2 ;;
+esac
+if [ "$#" -ne 1 ]; then
+  printf '%s\n' 'qdel stand-in: give one job id' >&2
+  exit 2
+fi
+job=$state/pbs/$1
+word=$(cat "$job/state" 2>/dev/null)
+if [ "$word" = Q ]; then
+  printf '%s\n' F >"$job/state.new" && mv "$job/state.new" "$job/state"
+elif [ "$word" = R ] && [ -e "$job/deleted" ]; then
+  :
+elif [ "$word" = R ]; then
+  : >"$job/deleted"
+  kill -s TERM -- "-$(cat "$job/pgid")"
+else
+  printf 'qdel: Unknown Job Id %s\n' "$1" >&2
+  exit 153
+fi

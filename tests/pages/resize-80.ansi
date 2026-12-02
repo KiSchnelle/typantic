@@ -1,0 +1,30 @@
+[1mResize every image in a folder.[0m
+
+[1mUSAGE[0m[2m ──────────────────────────────────────────────────────────────────────────[0m
+  [1mimgtool resize[0m [OPTIONS] SOURCE
+
+[1mARGUMENTS[0m[2m ──────────────────────────────────────────────────────────────────────[0m
+  [1mSOURCE[0m <path>[2m · · · · · · · [0mFolder with the images.
+                            [2m└ [0m[35mrequired[0m
+
+[1mOPTIONS[0m[2m ────────────────────────────────────────────────────────────────────────[0m
+  [1m--width[0m <int>[2m · · · · · · · [0mWidth in pixels.
+                            [2m└ [0m[2mat least [0m100[2m; default [0m800
+  [1m--format[0m <png|jpeg>[2m · · · · [0mFile format.
+                            [2m└ [0m[2mdefault [0mpng
+  [1m--quality[0m <int>[2m · · · · · · [0mJPEG quality.
+                            [2m└ [0m[35monly with --format jpeg[0m[2m; default [0m90
+  [1m--fast[0m[2m / [0m[1m--no-fast[0m[2m  · · · · [0mSkip the slow checks.
+                            [2m└ [0m[2mdefault [0moff
+  [1m--token[0m <text|@file>[2m  · · · [0mAccess token.
+                            [2m└ [0m[35msecret, never shown[0m[2m; env [0mIMGTOOL_TOKEN
+                              [2mor [0m--token @FILE[2m to read it from a file[0m
+
+[1mOUTPUT[0m[2m ─────────────────────────────────────────────────────────────────────────[0m
+  [1m-o[0m[2m, [0m[1m--output[0m <path>[2m · · · · [0mWhere the resized images go.
+                            [2m└ [0m[2mdefault [0mresized
+
+[1mHELP[0m[2m ───────────────────────────────────────────────────────────────────────────[0m
+  [1m-h[0m[2m, [0m[1m--help[0m[2m  · · · · · · · · [0mShow this page.
+  [1m--config[0m <file>[2m · · · · · · [0mRead the settings from a YAML or JSON file.
+  [1m--generate-config[0m <file>[2m    [0mWrite a config template (- for standard output).

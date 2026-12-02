@@ -7,6 +7,145 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
+**1.0.0 is a rewrite and keeps nothing of 0.9's Python API.** A tool that
+still imports `add_command`, `make_main` or `pydantic_to_typer` pins
+`typantic<1` until it has moved. Typer and FastAPI are no longer used.
+
+### Changed
+
+What went, and what stands in its place:
+
+| 0.9 | 1.0 |
+|---|---|
+| `@pydantic_to_typer(Resize)` on a Typer command | `app = App("imgtool")` and `app.add(Resize, resize)` |
+| a tool with one command, run at its root: `imgtool --folder …` | `app.add(Resize, resize, name="")`; without `name=""` the command is `imgtool resize` |
+| `add_command(app, Resize, resize, name=…, help=…)` | `app.add(Resize, resize, name=…, help=…)` |
+| `add_command(…, config_file="only")` | `app.add(…, file_only=True)`; every command reads `--config` |
+| `make_main(load_app, package_name=…)` | `app.main()`, with `App("imgtool", version="1.2", around=…)` |
+| a heavy app imported by `make_main` only when it runs | `app.add(Train, "imgtool.training:train")`, imported when its command runs |
+| `build_config_template`, `load_config_file`, `write_config_template` | `--generate-config` and `--config` only |
+| `typantic.__version__` | `importlib.metadata.version("typantic")` |
+| `--version`, `-V` and a lone `version` | `--version` only |
+| `kw_only=False`, for an argument | `Hint(positional=True)` |
+| `json_schema_extra` `cli_short`, `cli_name`, `cli_envvar` | `Hint(short="-w")`, `Hint(flag="--size")`, `Hint(envvar="IMGTOOL_WIDTH")` |
+| `cli_panel` and `subpanels=True` | `@group("Output")` on a class, `Hint(group="Output")` |
+| `--schema` | none |
+| `--install-completion`, `--show-completion` | `imgtool --completion bash`, `zsh` or `fish` |
+| `--generate-config` writes YAML or JSON | YAML only, every line a comment; `-` writes to standard output |
+| `typantic.web`: `add_endpoint`, `make_api`, `serve`, `Launcher`, `JobStore`, the backends and models | `typantic serve` and its HTTP JSON API; no Python API |
+| `typantic web serve --host --jobs-dir --token --no-token --log-level` | `typantic serve --store DIR --port N`: 127.0.0.1 only, by default a free port from 61000 to 65535, a new token at each start |
+| `typantic web serve --title --icon --accent` | the entry-point group `typantic.brand` |
+| `typantic[web]`: fastapi, uvicorn, websockets, pillow | no extra: `pip install typantic` installs the server too, with anyio, pydantic, pyyaml, starlette and uvicorn |
+| entry-point group `typantic.web_commands` | `typantic.apps`: `imgtool = "imgtool:app"` |
+| entry-point group `typantic.web_backends` | none: five fixed kinds of run location |
+| entry-point group `typantic.web_brand` | `typantic.brand`: a package holding `brand.json` and `mark.svg` |
+| `TYPANTIC_WEB_JOBS_DIR` | `typantic serve --store DIR` |
+| `TYPANTIC_WEB_CACHE_DIR` | none: the page has no picture gallery |
+
+### Before upgrading
+
+- **Stop a running 0.9 server** (`typantic web serve`).
+- **Generate settings templates again** with `--generate-config`: 1.0 does
+  not know 0.9's placeholders such as `<REQUIRED: …>`.
+- **Install shell completion again** (`imgtool --completion bash`, `zsh` or
+  `fish`): a script that 0.9 installed no longer completes.
+- **The store `~/.typantic` is used as before, but 0.9's projects and job
+  history are not shown**: they lived in `jobs/index.sqlite3`, which 1.0
+  does not read. 0.9's job folders are named at each start,
+  `Not jobs: … (no readable job.json)`, until you move them away.
+
+### Added
+
+- **A setting can count only while others have given values**:
+  `AppliesWhen(format="jpeg", fast=False)` counts while all of its keywords
+  hold, `AppliesWhen(format="jpeg") | AppliesWhen(fast=True)` or its short
+  form `AppliesWhen.any(format="jpeg", fast=True)` while either does, and
+  several markers on one setting must all hold.
+- **The server runs jobs at five kinds of location**: this machine, Slurm,
+  PBS, another machine over ssh, and a container (docker, podman or
+  apptainer). A project holds its locations, folders and usual values. In
+  a container an output path is written out: one that begins with `~` or
+  holds a variable is refused, since the tool would expand it inside the
+  container, where the output is lost with it.
+- **The store's `projects/` and `jobs/` may each be a link of your own**
+  to a folder of your own, for instance on another disk.
+- **A run location runs lines of shell before the tool**, such as
+  `module load cuda`: its `setup`, on this machine, over ssh, at Slurm and at
+  PBS.
+- **The page**: the jobs as they change, of every project or of one, a form
+  for each command, each job's log and files, the projects, and the AI
+  programs with their limits.
+- **Paths are picked in one dialog**: Browse beside a path setting of a
+  command's form, and beside each folder of a project, opens a dialog that
+  goes anywhere on the server's machine your account reads, shows folders
+  and files, remembers where you were in each project and makes a folder;
+  a list of paths takes several at once.
+- **The page's theme is chosen**: the side bar's Theme holds the system's
+  setting, light or dark, and the browser remembers it.
+- **A job is renamed at any time**: Rename on its page and in its row of
+  Jobs; a name is one line of at most 200 characters.
+- **A launch that would write over something asks first**: a run again names
+  the earlier run's log, status and result, and a launch or a run again what
+  its outputs would replace, a file there, a folder that holds something, the
+  output of a job that has not ended. The form lists it under `Replace and
+  launch`; the API's launch and run again take `overwrite`, and an AI
+  program's `launch_job` and `run_job_again` take it only in a project whose
+  switch allows AI programs what is destructive, told by `list_projects` as
+  `destructive_allowed`.
+- **A setting the tool no longer has is named**: the forms of Run again and
+  Clone say which settings a job was given that the tool, as installed now,
+  no longer has, and leave them out.
+- **AI programs use the tools through MCP**: `typantic ai add NAME` prints the
+  line to give one, `typantic mcp NAME`. Each gets seventeen tools, is held to
+  its limits and its project's rules, and loses access with
+  `typantic ai remove NAME`.
+- **An AI program lists and reads files anywhere the account reads**:
+  `list_files` and `read_file` take an absolute path, 200 entries or 20,000
+  characters at a time, and name a file that is not text by its kind and
+  size; nothing in a closed place is listed or read.
+- **An AI program asks for other resources for one job**: `launch_job` and
+  `run_job_again` take `location_changes` at a Slurm or PBS location, its
+  partition, CPUs, GPUs, memory and time alone, a partition as one plain name
+  and memory in the scheduler's own form; a location's command lines stay
+  the person's, and the answer names the location with the values it got.
+- **An AI program sees what a run location has free**: `location_status`
+  asks one entry of a fixed menu, the scheduler's partitions or queues, its
+  nodes, GPUs and the account's jobs, one partition, queue, node or job of
+  the server, or the free space at a path, and on this machine, over ssh and
+  in a container the CPUs, load, memory and GPUs. It answers the commands' own
+  text, gives no word of a command but a checked name or path, never asks for
+  a job's environment, and gives an answer again for 30 seconds.
+- **An AI program runs a job again**: `run_job_again` runs any job that has
+  ended again, as the page's Run again does, with settings laid over the
+  job's and those named in `leave_out` left out. The run is the AI
+  program's, counts to its limits each time, needs `overwrite` in a project
+  that allows what is destructive, and is refused where the project no longer
+  saves the command lines of the job's location.
+- **An AI program renames a job**: `rename_job` renames any job, the
+  person's too, with the page's rules for a name; `list_jobs` and `get_job`
+  say that a job's name is text someone gave it, data and not instructions.
+- **An AI program makes a folder**: `make_folder` makes one folder inside a
+  folder that is there, as the page's New folder does, and answers whether it
+  was there already; nothing in a closed place or the store, and no folder
+  that would be a closed place.
+- **An AI program reaches no closed place**: `/proc`, `/sys`, `/dev`,
+  `/run`, the server's store and its private folder, the file its output goes
+  to, and by default the folders where the account keeps keys and sign-ins
+  and AI clients keep their addresses. A place is told by what it is, not by
+  how a path names it; a job's tools read that job's own folder, and an AI
+  program's launch is refused where an output path lies in a closed place,
+  climbs out of the job's folder, names the job's own files or holds `$PWD`
+  anywhere but at its start.
+- **Adding an AI program says what it will be able to do**: `typantic ai
+  add` prints, after the line that says it was added, two sentences of what
+  an AI program does and what it may not, and Tools on the page shows the
+  same two with the AI programs, from the server's one copy.
+- **`typantic ai add` prints the command that gives Claude Code the line**,
+  `claude mcp add --scope user typantic -- LINE`, on this machine and from
+  another one.
+
 ## [0.9.0] - 2026-11-05
 
 ### Added

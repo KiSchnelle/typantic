@@ -1,0 +1,108 @@
+#!/bin/sh
+# A stand-in for a container engine, for the tests and the manual workflows:
+# docker, podman or apptainer, by the name it is called with.
+#
+#   docker run [--rm] [--init] [--name NAME] [--user UID:GID] [-v BIND]...
+#              [-w FOLDER] [-e VARIABLE]... IMAGE COMMAND...
+#   podman run  as docker's, with --userns=keep-id in place of --user
+#   docker kill NAME, podman kill NAME
+#   apptainer exec [--no-home] [--bind PATH]... [--pwd FOLDER]
+#                  [--env NAME=VALUE]...
+#                  IMAGE COMMAND...
+#
+# It exits 2 on any other command or option. Every container is this machine:
+# the image is not looked at and the binds are not made; the command runs in
+# the folder -w or --pwd names, with each variable of -e or --env that holds
+# "=" set, and finds its program on PATH. docker and podman run it as their
+# daemon does, in a session of its own, while the client waits for it and
+# passes it TERM and INT; a client that is killed leaves it running. Its
+# process id is kept in $STANDIN_STATE/containers/NAME (client-PID where it has
+# no name) until it ends, written in $STANDIN_STATE and renamed into place, so
+# that no one reads it half written; kill NAME sends KILL to its process group
+# and forgets it, and answers a name it does not know as docker does: a line on
+# standard error, status 1. apptainer runs the command in its own process, as
+# apptainer does, and hands it each variable APPTAINERENV_NAME as NAME, as
+# apptainer hands it into the container. Every call is appended to
+# $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+engine=${0##*/}
+{ printf '%s' "$engine"; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+refuse() {
+  printf '%s\n' "$1" >&2
+  exit 2
+}
+command=${1:-}
+[ "$#" -eq 0 ] || shift
+case $engine:$command in
+  docker:run | podman:run | apptainer:exec) ;;
+  docker:kill | podman:kill)
+    [ "$#" -eq 1 ] || refuse "$engine stand-in: give one name to kill"
+    case $1 in
+      -*) refuse "unknown flag: $1" ;;
+    esac
+    record=$state/containers/$1
+    if ! pid=$(cat "$record" 2>/dev/null); then
+      printf 'Error response from daemon: No such container: %s\n' "$1" >&2
+      exit 1
+    fi
+    rm -f "$record"
+    kill -s KILL -- "-$pid" 2>/dev/null
+    printf '%s\n' "$1"
+    exit 0
+    ;;
+  *) refuse "$engine stand-in: no command '$command'" ;;
+esac
+folder= name=
+while [ "$#" -gt 0 ]; do
+  case $engine:$1 in
+    docker:--rm | docker:--init | podman:--rm | podman:--init) shift ;;
+    podman:--userns=keep-id | apptainer:--no-home) shift ;;
+    docker:--name | podman:--name | docker:--user | docker:-v | podman:-v | \
+      apptainer:--bind | docker:-w | podman:-w | apptainer:--pwd | docker:-e | \
+      podman:-e | apptainer:--env)
+      [ "$#" -ge 2 ] || refuse "flag needs an argument: $1"
+      case $1 in
+        --name) name=$2 ;;
+        -w | --pwd) folder=$2 ;;
+        -e | --env)
+          case $2 in
+            *=*) export "$2" ;;
+          esac
+          ;;
+      esac
+      shift 2
+      ;;
+    *:-*) refuse "unknown flag: $1" ;;
+    *) break ;;
+  esac
+done
+[ "$#" -ge 2 ] || refuse "$engine stand-in: give an image and a command"
+shift
+if [ -n "$folder" ]; then
+  cd "$folder" || exit 2
+fi
+if [ "$engine" = apptainer ]; then
+  handed=$(env | sed -n 's/^APPTAINERENV_\([A-Za-z_][A-Za-z0-9_]*\)=.*$/\1/p')
+  for variable in $handed; do
+    eval "export $variable=\"\${APPTAINERENV_$variable}\""
+  done
+  exec "$@"
+fi
+mkdir -p "$state/containers"
+record=$state/containers/${name:-client-$$}
+pid=
+trap '[ -z "$pid" ] || kill -s TERM "$pid" 2>/dev/null' TERM
+trap '[ -z "$pid" ] || kill -s INT "$pid" 2>/dev/null' INT
+setsid "$@" &
+pid=$!
+printf '%s\n' "$pid" >"$state/container.$$" && mv "$state/container.$$" "$record"
+while :; do
+  wait "$pid"
+  status=$?
+  if [ "$status" -gt 128 ] && kill -0 "$pid" 2>/dev/null; then
+    continue
+  fi
+  break
+done
+rm -f "$record"
+exit "$status"

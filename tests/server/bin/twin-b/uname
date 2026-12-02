@@ -1,0 +1,3 @@
+#!/bin/sh
+# uname on twin-b, the machine the ssh stand-in's host twin reaches: its name.
+printf '%s\n' twin-b

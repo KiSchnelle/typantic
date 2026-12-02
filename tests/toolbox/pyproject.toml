@@ -1,0 +1,20 @@
+[project]
+name = "imgtool"
+version = "1.2"
+description = "Two small tools to test the server with: imgtool resizes images, formtool has a large command, a destructive one, a report, one that writes pictures and files, and a command for each kind of setting."
+requires-python = ">=3.12"
+
+[project.scripts]
+imgtool = "imgtool:app.main"
+formtool = "formtool:app.main"
+
+[project.entry-points."typantic.apps"]
+imgtool = "imgtool:app"
+formtool = "formtool:app"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["imgtool", "formtool"]

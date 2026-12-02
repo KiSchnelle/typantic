@@ -1,440 +1,302 @@
 @import "tailwindcss";
 
-/* The accent, as six shades of one colour: Tailwind utilities (text-brand-400,
-   bg-brand-950/50, ...) and the rules below read these variables. The defaults
-   are the typantic logo's own cyans (Tailwind v3's cyan ramp); a brand's accent
-   replaces them at runtime (src/brand.ts sets them on :root). `static`, never
-   `inline`: an inline theme compiles the colours into every utility, where a
-   runtime setProperty cannot reach them. */
-@theme static {
-  --color-brand-300: #67e8f9;
-  --color-brand-400: #22d3ee;
-  --color-brand-500: #06b6d4;
-  --color-brand-600: #0891b2;
-  --color-brand-700: #0e7490;
-  --color-brand-950: #083344;
-}
-
-/* Dark-first NOC/ops aesthetic with one accent (the brand's; cyan by default). */
-:root {
-  color-scheme: dark;
-}
-
-body {
-  margin: 0;
-  background: #0b0f14;
-  color: #d7dee7;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-
-code,
-pre,
-.mono {
-  font-family: ui-monospace, "SF Mono", "JetBrains Mono", monospace;
-}
-
-/* ---- Collapsible form sections ---------------------------------------- */
-.section {
-  border: 1px solid #1c2530;
-  border-radius: 0.55rem;
-  margin-bottom: 0.85rem;
-  /* No overflow:hidden — it would clip field help tooltips that extend past the
-     section edge. Corner rounding is handled on the header instead. */
-}
-
-.section-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.6rem 0.85rem;
-  background: #10171f;
-  color: #c6d2df;
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-  border: none;
-  text-align: left;
-  border-radius: 0.5rem 0.5rem 0 0; /* open: top corners only */
-}
-
-.section-head[aria-expanded="false"] {
-  border-radius: 0.5rem; /* collapsed: all four corners */
-}
-
-.section-head:hover {
-  background: #131c26;
-}
-
-.section-title {
-  color: #dbe4ee;
-}
-
-.section-count {
-  margin-left: auto;
-  min-width: 1.4rem;
-  text-align: center;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: #1b2431;
-  color: #8ba0b6;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-
-.section-body {
-  padding: 0.85rem;
-}
-
-/* ---- RJSF default-theme controls, styled to match the dark UI ---------- */
-.rjsf .rjsf-field {
-  margin-bottom: 0.9rem;
-}
-
-.rjsf label {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #9fb0c3;
-  margin-bottom: 0.3rem;
-}
-
-/* Label + help-tooltip row (custom FieldTemplate). */
-.rjsf .rjsf-label-row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-bottom: 0.3rem;
-}
-
-.rjsf .rjsf-label-row label {
-  margin-bottom: 0;
-}
-
-.rjsf .req {
-  color: #f87171;
-  margin-left: 0.15rem;
-}
-
-/* Boolean fields (custom CheckboxWidget): checkbox + label + "?" on one row. */
-.rjsf .rjsf-check-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.rjsf .rjsf-check-label {
-  margin-bottom: 0;
-  font-weight: 500;
-  color: #cbd5e1;
-}
-
-.help-tip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  color: #5b6b7f;
-  cursor: help;
-  outline: none;
-}
-
-.help-tip:hover,
-.help-tip:focus {
-  color: var(--color-brand-400);
-}
-
-/* Portaled to <body>, fixed-positioned, and above the icon (translateY(-100%)).
-   Rendered only while hovered/focused, so no show/hide transition is needed. */
-.help-bubble {
-  position: fixed;
-  transform: translateY(-100%);
-  width: max-content;
-  max-width: 320px;
-  background: #0f1620;
-  border: 1px solid #2b3648;
-  color: #cdd8e4;
-  font-size: 0.75rem;
+/* The three typefaces, their Latin subset, packed into the page's assets. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
   font-weight: 400;
-  line-height: 1.35;
-  padding: 0.4rem 0.55rem;
-  border-radius: 0.4rem;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-  z-index: 1000;
-  white-space: pre-line;
-  text-align: left;
-  pointer-events: none;
+  font-display: swap;
+  src: url("@fontsource/inter/files/inter-latin-400-normal.woff2") format("woff2");
 }
-
-.rjsf input[type="text"],
-.rjsf input[type="number"],
-.rjsf input:not([type]),
-.rjsf select,
-.rjsf textarea {
-  width: 100%;
-  box-sizing: border-box;
-  background: #111823;
-  border: 1px solid #263243;
-  border-radius: 0.4rem;
-  color: #e6edf5;
-  padding: 0.5rem 0.6rem;
-  font-size: 0.9rem;
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/inter/files/inter-latin-500-normal.woff2") format("woff2");
 }
-
-.rjsf input:focus,
-.rjsf select:focus,
-.rjsf textarea:focus {
-  outline: none;
-  border-color: var(--color-brand-400);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-brand-400) 20%, transparent);
-}
-
-.rjsf .field-description,
-.rjsf .help-block {
-  font-size: 0.75rem;
-  color: #6b7a8d;
-  margin-top: 0.25rem;
-}
-
-.rjsf fieldset {
-  border: 1px solid #1c2530;
-  border-radius: 0.5rem;
-  padding: 0.75rem 1rem;
-  margin: 0 0 1rem;
-}
-
-.rjsf legend {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #c6d2df;
-  padding: 0 0.4rem;
-}
-
-/* Custom array buttons (ButtonTemplates). */
-.rjsf-add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-top: 0.35rem;
-  /* A dark plate of the accent. */
-  background: color-mix(in oklab, var(--color-brand-400) 41%, black);
-  border: 1px solid color-mix(in oklab, var(--color-brand-400) 35%, transparent);
-  color: var(--color-brand-300);
-  border-radius: 0.4rem;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.8rem;
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
   font-weight: 600;
-  cursor: pointer;
+  font-display: swap;
+  src: url("@fontsource/inter/files/inter-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/space-grotesk/files/space-grotesk-latin-600-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2")
+    format("woff2");
 }
 
-.rjsf-add-btn:hover {
-  background: color-mix(in oklab, var(--color-brand-400) 47%, black);
+/* The look's colours, light; dark below, where the side bar's Theme chooses it
+   or, under System, the browser's setting does. */
+:root {
+  color-scheme: light dark;
+  --ground: #f6f7f9;
+  --side: #ffffff;
+  --surface: #ffffff;
+  --sunk: #f8fafc;
+  --field: #ffffff;
+  --button: #ffffff;
+  --line: #e4e7ec;
+  --line-soft: #eef0f3;
+  --line-strong: #cfd5dd;
+  --line-chip: #d9dee5;
+  --ink: #1f2937;
+  --ink-strong: #111827;
+  --ink-soft: #374151;
+  --ink-muted: #5b6472;
+  --accent: #0369a1;
+  --accent-strong: #075985;
+  --accent-soft: #e0f2fe;
+  --on-accent: #ffffff;
+  --queued: #475569;
+  --queued-soft: #eef1f5;
+  --running: #075985;
+  --running-soft: #e0f2fe;
+  --done: #166534;
+  --done-soft: #dcfce7;
+  --stopped: #92400e;
+  --stopped-soft: #fef3c7;
+  --failed: #b91c1c;
+  --failed-soft: #fee2e2;
+  --failed-line: #fecaca;
+  --failed-wash: #fef2f2;
+  --failed-field: #fffafa;
+  --failed-ink: #7f1d1d;
+  --failed-border: #f1b4b4;
+  --log-failed: #991b1b;
+  --log-warned: #92400e;
+  --log-warned-wash: #fffbeb;
+  --danger: #b91c1c;
+  --on-danger: #ffffff;
+  --live: #16a34a;
+  --waiting: #b45309;
+  --waiting-soft: #fef3c7;
+  --waiting-line: #fcd34d;
 }
 
-.rjsf-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #1b2431;
-  border: 1px solid #2b3648;
-  color: #9fb0c3;
-  border-radius: 0.35rem;
-  padding: 0.25rem;
-  cursor: pointer;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0e1217;
+    --side: #12171d;
+    --surface: #161b22;
+    --sunk: #1a2028;
+    --field: #0f141a;
+    --button: #1c222b;
+    --line: #262d37;
+    --line-soft: #222932;
+    --line-strong: #353d49;
+    --line-chip: #2c343f;
+    --ink: #e6e9ee;
+    --ink-strong: #f3f5f8;
+    --ink-soft: #c3cbd6;
+    --ink-muted: #9aa4b2;
+    --accent: #38bdf8;
+    --accent-strong: #7dd3fc;
+    --accent-soft: #0c2a3d;
+    --on-accent: #08131c;
+    --queued: #c3cbd6;
+    --queued-soft: #232a34;
+    --running: #7dd3fc;
+    --running-soft: #0c2a3d;
+    --done: #86efac;
+    --done-soft: #0f2a1b;
+    --stopped: #fcd34d;
+    --stopped-soft: #33250b;
+    --failed: #fca5a5;
+    --failed-soft: #351518;
+    --failed-line: #5c2228;
+    --failed-wash: #241216;
+    --failed-field: #1d1215;
+    --failed-ink: #fecaca;
+    --failed-border: #7f2a32;
+    --log-failed: #fca5a5;
+    --log-warned: #fcd34d;
+    --log-warned-wash: #231b0b;
+    --danger: #dc2626;
+    --on-danger: #ffffff;
+    --live: #22c55e;
+    --waiting: #fcd34d;
+    --waiting-soft: #33250b;
+    --waiting-line: #6b4f12;
+  }
 }
 
-.rjsf-icon-btn:hover {
-  color: #e6edf5;
-  border-color: #3b4a5e;
+/* The side bar's Theme, where it is not System: light, or the dark colours
+   above, the same list. */
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
-.rjsf-icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0e1217;
+  --side: #12171d;
+  --surface: #161b22;
+  --sunk: #1a2028;
+  --field: #0f141a;
+  --button: #1c222b;
+  --line: #262d37;
+  --line-soft: #222932;
+  --line-strong: #353d49;
+  --line-chip: #2c343f;
+  --ink: #e6e9ee;
+  --ink-strong: #f3f5f8;
+  --ink-soft: #c3cbd6;
+  --ink-muted: #9aa4b2;
+  --accent: #38bdf8;
+  --accent-strong: #7dd3fc;
+  --accent-soft: #0c2a3d;
+  --on-accent: #08131c;
+  --queued: #c3cbd6;
+  --queued-soft: #232a34;
+  --running: #7dd3fc;
+  --running-soft: #0c2a3d;
+  --done: #86efac;
+  --done-soft: #0f2a1b;
+  --stopped: #fcd34d;
+  --stopped-soft: #33250b;
+  --failed: #fca5a5;
+  --failed-soft: #351518;
+  --failed-line: #5c2228;
+  --failed-wash: #241216;
+  --failed-field: #1d1215;
+  --failed-ink: #fecaca;
+  --failed-border: #7f2a32;
+  --log-failed: #fca5a5;
+  --log-warned: #fcd34d;
+  --log-warned-wash: #231b0b;
+  --danger: #dc2626;
+  --on-danger: #ffffff;
+  --live: #22c55e;
+  --waiting: #fcd34d;
+  --waiting-soft: #33250b;
+  --waiting-line: #6b4f12;
 }
 
-.rjsf-remove-btn:hover {
-  color: #fca5a5;
-  border-color: #7f1d1d;
+@theme inline {
+  --color-ground: var(--ground);
+  --color-side: var(--side);
+  --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
+  --color-field: var(--field);
+  --color-button: var(--button);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-line-strong: var(--line-strong);
+  --color-line-chip: var(--line-chip);
+  --color-ink: var(--ink);
+  --color-ink-strong: var(--ink-strong);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-queued: var(--queued);
+  --color-queued-soft: var(--queued-soft);
+  --color-running: var(--running);
+  --color-running-soft: var(--running-soft);
+  --color-done: var(--done);
+  --color-done-soft: var(--done-soft);
+  --color-stopped: var(--stopped);
+  --color-stopped-soft: var(--stopped-soft);
+  --color-failed: var(--failed);
+  --color-failed-soft: var(--failed-soft);
+  --color-failed-line: var(--failed-line);
+  --color-failed-wash: var(--failed-wash);
+  --color-failed-field: var(--failed-field);
+  --color-failed-ink: var(--failed-ink);
+  --color-failed-border: var(--failed-border);
+  --color-log-failed: var(--log-failed);
+  --color-log-warned: var(--log-warned);
+  --color-log-warned-wash: var(--log-warned-wash);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-live: var(--live);
+  --color-waiting: var(--waiting);
+  --color-waiting-soft: var(--waiting-soft);
+  --color-waiting-line: var(--waiting-line);
 }
 
-/* Give array item controls a tidy row with a little breathing room. */
-.rjsf .rjsf-array-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.4rem;
-  margin-bottom: 0.4rem;
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --text-word: 11.5px;
+  --text-word--line-height: 18px;
+  --text-label: 12px;
+  --text-badge: 12.5px;
+  --text-badge--line-height: 20px;
+  --text-help: 12.5px;
+  --text-help--line-height: 1.45;
+  --text-small: 13px;
+  --text-chip: 13px;
+  --text-chip--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 1.5;
+  --text-section: 15px;
+  --text-brand: 19px;
+  --text-form: 22px;
+  --text-form--line-height: 1.25;
+  --text-title: 28px;
+  --text-title--line-height: 1.2;
+  --tracking-title: -0.01em;
+  --radius-control: 8px;
+  --radius-box: 10px;
+  --radius-card: 12px;
 }
 
-.rjsf .rjsf-array-item > :first-child {
-  flex: 1;
+html,
+body,
+#root {
+  min-height: 100%;
 }
-
-.rjsf .checkbox label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+/* Names, paths, sentences and values the server or a tool writes may hold a
+   word longer than its line: it breaks where it must, rather than widen the
+   page, and only then. */
+body {
+  @apply bg-ground font-sans text-base text-ink antialiased;
+  overflow-wrap: break-word;
 }
-
-.rjsf .text-danger {
-  color: #f87171;
-  font-size: 0.75rem;
+/* Under 640 px a form's buttons stand in a bar fixed to the bottom of the
+   window, whose height the page keeps as --bar: a field the focus goes to is
+   scrolled into view above it. */
+@media (width < 40rem) {
+  html {
+    scroll-padding-bottom: var(--bar, 0px);
+  }
 }
-
-.rjsf .error-detail {
-  list-style: none;
-  padding-left: 0;
-  margin: 0.25rem 0 0;
-}
-
-/* ---- Path picker widget + directory browser modal --------------------- */
-.path-widget {
-  display: flex;
-  gap: 0.4rem;
-  align-items: stretch;
-}
-
-.path-widget .path-input {
-  flex: 1;
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-
-.modal {
-  width: min(640px, 92vw);
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
-  background: #0e141c;
-  border: 1px solid #26323f;
-  border-radius: 0.6rem;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
-}
-
-.modal-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid #1c2530;
-}
-
-.modal-cwd {
-  font-size: 0.8rem;
-  color: #cbd5e1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.modal-newfolder {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid #1c2530;
-  background: #0e151d;
-}
-
-.newfolder-input {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.8rem;
-  color: #e2e8f0;
-  background: #0b1017;
-  border: 1px solid #24303c;
-  border-radius: 0.4rem;
-  padding: 0.35rem 0.55rem;
-}
-
-.newfolder-input:focus {
-  outline: none;
-  border-color: var(--color-brand-600);
-}
-
-.modal-newfolder .rjsf-add-btn {
-  margin-top: 0;
-}
-
-.ml-auto {
-  margin-left: auto;
-}
-
-.modal-body {
-  overflow-y: auto;
-  padding: 0.4rem;
-  flex: 1;
-}
-
-.dir-row {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  width: 100%;
-  text-align: left;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.4rem;
-  color: #dbe4ee;
-  font-size: 0.85rem;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-}
-
-.dir-row:hover {
-  background: #172029;
-}
-
-.modal-error {
-  color: #fca5a5;
-  font-size: 0.8rem;
-  padding: 0.5rem 0.6rem;
-}
-
-.modal-empty {
-  color: #64748b;
-  font-size: 0.8rem;
-  padding: 0.75rem 0.6rem;
-}
-
-.modal-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid #1c2530;
-}
-
-.modal-foot .rjsf-add-btn {
-  margin-top: 0;
-}
-
-.preview-label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #64748b;
-  margin: 0.6rem 0.2rem 0.3rem;
-}
-
-.preview-pre {
-  font-family: ui-monospace, "SF Mono", "JetBrains Mono", monospace;
-  font-size: 0.78rem;
-  line-height: 1.5;
-  color: #cbd6e3;
-  background: #0a0f16;
-  border: 1px solid #1c2530;
-  border-radius: 0.45rem;
-  padding: 0.7rem 0.85rem;
-  overflow-x: auto;
-  white-space: pre;
+/* Paths and names are long unbroken strings: they wrap before they widen the
+   page. */
+code {
+  overflow-wrap: anywhere;
 }

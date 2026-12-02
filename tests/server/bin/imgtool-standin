@@ -1,0 +1,59 @@
+#!/bin/sh
+# A stand-in for a tool's program, for the job's script.
+#
+# --version answers "imgtool $STANDIN_VERSION" (1.2 by default), after a line of
+# its own where STANDIN_IMPORT_PRINT is set. Where STANDIN_BROKEN is set it
+# fails to start: a traceback on standard error, status 1. Otherwise it takes
+# the command's words and "--config FILE", and does what the file's "mode"
+# says: ok (prints the width IMGTOOL_WIDTH holds, 800 where it is unset, and
+# writes the result to the file named by the variable whose name STANDIN_RESULT
+# holds), fail, sleep, or ignore (TERM ignored, by its children too). It exits
+# 2 on an option it does not know.
+if [ -n "${STANDIN_BROKEN:-}" ]; then
+  printf '%s\n' 'Traceback (most recent call last):' \
+    '  File "imgtool", line 1, in <module>' \
+    "ModuleNotFoundError: No module named 'pixels'" >&2
+  exit 1
+fi
+if [ "${1:-}" = --version ]; then
+  if [ -n "${STANDIN_IMPORT_PRINT:-}" ]; then
+    printf '%s\n' 'loading the plugins'
+  fi
+  printf 'imgtool %s\n' "${STANDIN_VERSION:-1.2}"
+  exit 0
+fi
+config=
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    --config) config=$2; shift 2 ;;
+    -*) printf 'error: no option %s\n' "$1" >&2; exit 2 ;;
+    *) shift ;;
+  esac
+done
+mode=$(sed -n 's/^ *"mode": *"\([a-z]*\)".*$/\1/p' "$config")
+case $mode in
+  ok)
+    printf 'a.png: %s px wide\n' "${IMGTOOL_WIDTH:-800}"
+    eval "result=\${$STANDIN_RESULT}"
+    printf '%s\n' '{"images": 1}' >"$result"
+    ;;
+  fail)
+    printf '%s\n' 'RuntimeError: the disk is full' >&2
+    exit 1
+    ;;
+  sleep)
+    printf '%s\n' waiting
+    exec sleep 600
+    ;;
+  ignore)
+    trap '' TERM
+    while :; do
+      printf '%s\n' waiting
+      sleep 0.05
+    done
+    ;;
+  *)
+    printf 'error: no mode %s\n' "$mode" >&2
+    exit 2
+    ;;
+esac

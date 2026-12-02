@@ -1,0 +1,41 @@
+#!/bin/sh
+# A stand-in for Slurm's scancel, for the tests and the manual workflows.
+#
+# It takes one job id of the sbatch stand-in, after -M CLUSTER where the job
+# is another cluster's, and exits 2 on another option or anything more. A job
+# is known only with the cluster sbatch sent it to, and without -M where it
+# sent it to none. A pending job is cancelled at once ("CANCELLED by <uid>"); a
+# running one is marked cancelled and its process group gets TERM, as Slurm
+# sends it to the job's steps, and it is COMPLETING until its script has
+# ended; one completing already is left as it is. Any other id is answered as
+# scancel answers an id it does not know: a line on standard error, status 1.
+# The state is written beside and renamed, so that squeue and sacct never read
+# it half written. Every call is appended to $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+{ printf '%s' scancel; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+cluster=
+case ${1:-} in
+  -M) cluster=${2:-}; shift; [ "$#" -eq 0 ] || shift ;;
+  -*) printf "scancel: unrecognized option '%s'\n" "$1" >&2; exit 2 ;;
+esac
+if [ "$#" -ne 1 ]; then
+  printf '%s\n' 'scancel stand-in: give one job id' >&2
+  exit 2
+fi
+job=$state/jobs/$1
+word=$(cat "$job/state" 2>/dev/null)
+if [ "$(cat "$job/cluster" 2>/dev/null)" != "$cluster" ]; then
+  word=
+fi
+if [ "$word" = PENDING ]; then
+  printf 'CANCELLED by %s\n' "$(id -u)" >"$job/state.new" &&
+    mv "$job/state.new" "$job/state"
+elif [ "$word" = RUNNING ] && [ -e "$job/cancelled" ]; then
+  :
+elif [ "$word" = RUNNING ]; then
+  : >"$job/cancelled"
+  kill -s TERM -- "-$(cat "$job/pgid")"
+else
+  printf 'scancel: error: Kill job error on job id %s: Invalid job id specified\n' "$1" >&2
+  exit 1
+fi

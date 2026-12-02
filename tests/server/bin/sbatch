@@ -1,0 +1,121 @@
+#!/bin/sh
+# A stand-in for Slurm's sbatch, for the tests and the manual workflows.
+#
+# It takes the options a job's start gives (--parsable, --job-name=,
+# --output=, --open-mode=append or truncate, --chdir=, --no-requeue) and one
+# script, and exits 2 on any other option. It reads the script's #SBATCH lines
+# as sbatch does, up to the first line that is no comment, and refuses a
+# directive it does not know. Where $STANDIN_STATE/partitions exists, a
+# partition it does not list is refused as sbatch refuses it: a line on
+# standard error, status 1. --output is a pattern, as Slurm reads it: %% is a
+# percent sign and %j the job's id; any other % is refused (status 2), since
+# the stand-in cannot tell what Slurm would put there.
+#
+# A job it takes is the folder $STANDIN_STATE/jobs/<id>, the ids from 98765:
+# a copy of the script, as Slurm keeps one; the output file, the open mode and
+# the folder to run in; and "state", the word squeue and sacct answer, PENDING
+# at first, written last, beside and renamed, so that they never read it half
+# written. standin-slurm-node runs it. The mode in $STANDIN_STATE/sbatch says
+# what follows: run (where there is no mode) answers the id and runs the job at
+# once; hold answers the id and leaves the job pending until it is run;
+# cluster is hold at another cluster, clusterA: the answer is the id followed
+# by ";clusterA", and the job's "cluster" names it, so that squeue, sacct and
+# scancel without -M do not know it; silent takes the job and never answers.
+# Every call is appended to $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+{ printf '%s' sbatch; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+# expand PATTERN ID: the path Slurm opens for an output pattern.
+expand() {
+  rest=$1 made=
+  while :; do
+    case $rest in
+      *%*) ;;
+      *) printf '%s\n' "$made$rest"; return 0 ;;
+    esac
+    made=$made${rest%%\%*}
+    rest=${rest#*%}
+    case $rest in
+      %*) made=$made% ;;
+      j*) made=$made$2 ;;
+      *) printf 'sbatch stand-in: no pattern %%%.1s in %s\n' "$rest" "$1" >&2; return 2 ;;
+    esac
+    rest=${rest#?}
+  done
+}
+parsable= output= open=append chdir=$PWD
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    --parsable) parsable=1 ;;
+    --job-name=*) ;;
+    --output=*) output=${1#*=} ;;
+    --open-mode=append | --open-mode=truncate) open=${1#*=} ;;
+    --chdir=*) chdir=${1#*=} ;;
+    --no-requeue) ;;
+    -*) printf "sbatch: unrecognized option '%s'\n" "$1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+  shift
+done
+if [ "$#" -ne 1 ]; then
+  printf '%s\n' 'sbatch stand-in: give one script and nothing after it' >&2
+  exit 2
+fi
+script=$1
+if [ ! -r "$script" ]; then
+  printf 'sbatch: error: Unable to open file %s\n' "$script" >&2
+  exit 1
+fi
+partition=
+while IFS= read -r line; do
+  case $line in
+    '#SBATCH '*) directive=${line#'#SBATCH '} ;;
+    '#'* | '') continue ;;
+    *) break ;;
+  esac
+  case $directive in
+    --partition=*) partition=${directive#*=} ;;
+    --cpus-per-task=* | --gres=gpu:* | --mem=* | --time=*) ;;
+    --account=* | --qos=* | --constraint=* | --nodes=*) ;;
+    *) printf "sbatch: unrecognized option '%s'\n" "$directive" >&2; exit 1 ;;
+  esac
+done <"$script"
+if [ -n "$partition" ] && [ -e "$state/partitions" ] &&
+  ! grep -qxF -- "$partition" "$state/partitions"; then
+  printf 'sbatch: error: invalid partition specified: %s\n' "$partition" >&2
+  exit 1
+fi
+if [ -n "$output" ]; then
+  expand "$output" 0 >/dev/null || exit 2
+fi
+mode=$(cat "$state/sbatch" 2>/dev/null)
+mkdir -p "$state/jobs"
+id=98765
+while ! mkdir "$state/jobs/$id" 2>/dev/null; do
+  id=$((id + 1))
+done
+job=$state/jobs/$id
+cp "$script" "$job/script"
+if [ -n "$output" ]; then
+  output=$(expand "$output" "$id")
+fi
+printf '%s\n' "${output:-$chdir/slurm-$id.out}" >"$job/output"
+printf '%s\n' "$open" >"$job/open"
+printf '%s\n' "$chdir" >"$job/chdir"
+if [ "$mode" = cluster ]; then
+  printf '%s\n' clusterA >"$job/cluster"
+fi
+printf '%s\n' PENDING >"$job/state.new" && mv "$job/state.new" "$job/state"
+case ${mode:-run} in
+  run | hold) answer=$id ;;
+  cluster) answer="$id;clusterA" ;;
+  silent) exec sleep 3600 ;;
+  *) printf 'sbatch stand-in: no mode %s\n' "$mode" >&2; exit 2 ;;
+esac
+if [ -n "$parsable" ]; then
+  printf '%s\n' "$answer"
+else
+  printf 'Submitted batch job %s\n' "$id"
+fi
+if [ "${mode:-run}" = run ]; then
+  "$(dirname "$0")/standin-slurm-node" "$job" </dev/null >/dev/null 2>&1 &
+fi

@@ -1,0 +1,66 @@
+#!/bin/sh
+# A stand-in for ssh, for the tests and the manual workflows.
+#
+#   ssh [-o BatchMode=yes] [-o ConnectTimeout=N] HOST COMMAND...
+#
+# It takes the two options a run location gives, and exits 2 on any other
+# option. Every host is this machine: the command's words, joined by spaces as
+# ssh joins them, run with /bin/sh -c, as the far side's login shell runs them,
+# with the stand-in's environment. A host does what its mode says: the word in
+# $STANDIN_STATE/hosts/HOST where that file exists, else the host's name.
+#
+#   silent   never answers: it sleeps past any timeout;
+#   refused  refuses the connection: a line on standard error, status 255;
+#   drops    runs the command, then the connection drops: a line on standard
+#            error, status 255;
+#   twin     runs the command where uname -n answers twin-b, as another
+#            machine behind the same name;
+#   banner   prints a line on standard output before it runs the command,
+#            as a login shell's start-up files can;
+#
+# and any other mode runs the command, which answers with its own status. Every
+# call is appended to $STANDIN_STATE/calls.
+state=${STANDIN_STATE:?}
+{ printf '%s' ssh; printf ' %s' "$@"; printf '\n'; } >>"$state/calls"
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    -o)
+      case ${2:-} in
+        BatchMode=yes | ConnectTimeout=[0-9]*) ;;
+        *) printf "ssh: unrecognized option '-o %s'\n" "${2:-}" >&2; exit 2 ;;
+      esac
+      shift 2
+      ;;
+    -*) printf "ssh: unrecognized option '%s'\n" "$1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+if [ "$#" -lt 2 ]; then
+  printf '%s\n' 'ssh stand-in: give a host and a command' >&2
+  exit 2
+fi
+host=$1
+shift
+mode=$host
+if [ -f "$state/hosts/$host" ]; then
+  read -r mode <"$state/hosts/$host"
+fi
+case $mode in
+  silent) exec sleep 3600 ;;
+  refused)
+    printf 'ssh: connect to host %s port 22: Connection refused\n' "$host" >&2
+    exit 255
+    ;;
+  twin)
+    PATH=${0%/*}/twin-b:$PATH
+    export PATH
+    ;;
+  banner) printf 'Welcome to %s.\n' "$host" ;;
+esac
+/bin/sh -c "$*"
+status=$?
+if [ "$mode" = drops ]; then
+  printf 'Connection to %s closed by remote host.\n' "$host" >&2
+  exit 255
+fi
+exit "$status"

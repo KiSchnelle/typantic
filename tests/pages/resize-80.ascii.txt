@@ -1,0 +1,30 @@
+Resize every image in a folder.
+
+USAGE --------------------------------------------------------------------------
+  imgtool resize [OPTIONS] SOURCE
+
+ARGUMENTS ----------------------------------------------------------------------
+  SOURCE <path>               Folder with the images.
+                            \ required
+
+OPTIONS ------------------------------------------------------------------------
+  --width <int>               Width in pixels.
+                            \ at least 100; default 800
+  --format <png|jpeg>         File format.
+                            \ default png
+  --quality <int>             JPEG quality.
+                            \ only with --format jpeg; default 90
+  --fast / --no-fast          Skip the slow checks.
+                            \ default off
+  --token <text|@file>        Access token.
+                            \ secret, never shown; env IMGTOOL_TOKEN
+                              or --token @FILE to read it from a file
+
+OUTPUT -------------------------------------------------------------------------
+  -o, --output <path>         Where the resized images go.
+                            \ default resized
+
+HELP ---------------------------------------------------------------------------
+  -h, --help                  Show this page.
+  --config <file>             Read the settings from a YAML or JSON file.
+  --generate-config <file>    Write a config template (- for standard output).
